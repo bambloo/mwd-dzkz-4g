@@ -17,6 +17,8 @@ typedef unsigned char uint8_t;
 typedef unsigned int uint16_t;
 typedef unsigned long uint32_t;
 
+typedef char int8_t;
+
 #define CALC_CRC(crc, byte) do { \
     int i; \
     unsigned ubyte = byte;\

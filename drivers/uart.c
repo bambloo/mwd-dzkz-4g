@@ -17,7 +17,6 @@ void dma_isr() interrupt 13 {
   }
 }
 
-
 void uart_debug(bambloo_uart_t * uart) {
   UNUSED(uart);
 }
@@ -51,7 +50,6 @@ void uart_init(bambloo_uart_t *uart) {
 void uart_set_callback(bambloo_uart_t *uart, byte_callback_t callback) {
   uart->callback = callback;
 }
-  
 
 void uart_check(bambloo_uart_t *uart) {
   uint8_t dma_done, pos;
