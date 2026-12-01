@@ -16,8 +16,8 @@ void uart_init(bambloo_uart_t *uart);
 void uart_set_callback(bambloo_uart_t *uart, byte_callback_t);
 uint8_t uart_send(bambloo_uart_t* uart, uint8_t* buf, uint8_t len);
 
-void check_uart(bambloo_uart_t *uart);
-void debug_uart(bambloo_uart_t *uart);
+void uart_check(bambloo_uart_t *uart);
+void uart_debug(bambloo_uart_t *uart);
 
 extern bambloo_uart_t global_uart;
 #endif

@@ -3,8 +3,7 @@
 
 #include "gpio.h"
 #include "gsm.h"
-
-static volatile unsigned long kernel_3s_runs;
+#include "uart.h"
 
 static void kernel_task_3s(void *user_data)
 {
@@ -23,5 +22,6 @@ void kernel_entry(void) {
   kernel_init();
   while(1) {
     task_check();
+		uart_check(&global_uart);
   }
 }

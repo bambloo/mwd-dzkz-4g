@@ -10,8 +10,12 @@
 #endif
 
 #ifndef BAUD_RATE
-#define BAUD_RATE 9600
+#define BAUD_RATE 115200
 #endif
+
+typedef unsigned char uint8_t;
+typedef unsigned int uint16_t;
+typedef unsigned long uint32_t;
 
 #define CALC_CRC(crc, byte) do { \
     int i; \
