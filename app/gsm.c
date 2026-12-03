@@ -1,8 +1,10 @@
 #include <stdio.h>
+#include "string.h"
 #include "gsm.h"
 
 #include "task.h"
 #include "uart.h"
+#include "eeprom.h"
 
 #define GSM_AT_COMMAND_MAX 126
 #define AT_MATCH_CME 0x01
@@ -14,7 +16,8 @@ typedef enum {
   AT_KEY,
   AT_VALUE,
 	AT_END,
-  AT_IGNORE
+  AT_IGNORE,
+	AT_RTCP,
 } at_parse_state_t;
 
 typedef enum {
@@ -23,10 +26,15 @@ typedef enum {
 	GSM_SBUF_SEND,
 } gsm_sbuf_state_t;
 
+typedef struct {
+	unsigned char id[17];
+} gsm_id_t;
+
+gsm_id_t gsm_id;
 static gsm_at_pair_t at_pair;
 gsm_at_response_t completed;
 
-static at_parse_state_t at_state;
+static at_parse_state_t at_state = AT_START;
 static int8_t s_cursor = 0;
 
 typedef struct at_send_buff {
@@ -74,6 +82,14 @@ static void at_complete(gsm_at_result_t result)
 	}
 }
 
+uint8_t str_buf[32];
+uint8_t send_buf[16];
+uint8_t rtcp_rem = 0;
+uint8_t *rtcp_buf = 0;
+
+static void on_data() {
+	
+}
 static void on_at_pair() {
 	int i = 0;
 	uint32_t key, val;
@@ -82,36 +98,54 @@ static void on_at_pair() {
 	if (key == *(uint32_t*)"MIPO") {
 		val = *(uint32_t*)(at_pair.value + 1);
 		if (val == *(uint32_t*)"0,0" || val == *(uint32_t*)"0,80") {
-			gsm_send_data("id,abcdef", 9);
+			if (gsm_id.id[0] == 0xFF) {
+				gsm_send_data("id,unknown#", 11);
+			} else {
+				sprintf(str_buf, "id,%s#", gsm_id.id);
+				gsm_send_data(str_buf, 21);
+			}
 		} else {
 			task_add(3000, 0, gsm_timed_reconnect, 0);
 		}
 	} else if (key == *(uint32_t*)"CPIN"){
 	} else if (key == *(uint32_t*)"CSQ"){
 	} else if (key == *(uint32_t*)"CERE"){
-	} else if (key == *(uint32_t*)"MIPC" && *((uint32_t*)at_pair.key + 1) == *(uint32_t*)"ALL"){
+	} else if (key == *(uint32_t*)"MIPC"){
+		if (((uint32_t*)at_pair.key + 1) == *(uint32_t*)"LOSE") {
+			task_add(3000, 0, gsm_timed_reconnect, 0);
+		}
 	} else if (key == *(uint32_t*)"MIPS"){
-	} else if (key == *(uint32_t*)"MIPU" && *(uint32_t*)(at_pair.value + 2) == *(uint32_t*)"disc"){
-		task_add(3000, 0, gsm_timed_reconnect, 0);
+	} else if (key == *(uint32_t*)"MIPU"){
+		val = *(uint32_t*)(at_pair.value + 2);
+		if (val == *(uint32_t*)"disc") {
+			task_add(3000, 0, gsm_timed_reconnect, 0);
+		} else if (val == *(uint32_t*)"rtcp") {
+			rtcp_rem = at_pair.value[10] - '0';
+			if (at_pair.value[11] != ',') {
+				rtcp_rem = s_cursor - 13;
+				rtcp_buf = &at_pair.value[13];
+			} else {
+				rtcp_rem = s_cursor - 12;
+				rtcp_buf = &at_pair.value[12];
+			}
+			on_data();
+			
+			at_state = AT_RTCP;
+		}
+	} else if (key == *(uint32_t*)"CME ") {
+		at_complete(GSM_AT_ERROR);
 	} else {
 		task_add(3000, 0, gsm_timed_reconnect, 0);
-		i = 1;
 	}
 }
-
-// static void at_timeout(void *user_data)
-// {
-//   UNUSED(user_data);
-//   at_timeout_task = 0;
-//   at_complete(GSM_AT_TIMEOUT);
-// }
 
 static void byte_callback(uint8_t byte) {
 	if (at_state == AT_START) {
 		if (byte == '\r' || byte == '\n') {
 			return;
-		}
-		else if (byte == '+') {
+		} else if (byte == '>') {
+			at_complete(GSM_AT_OK);
+		} else if (byte == '+') {
 			at_state = AT_KEY;
 			s_cursor = 0;
 		}
@@ -156,6 +190,32 @@ static void byte_callback(uint8_t byte) {
 	}
 }
 
+gsm_at_start_result_t gsm_at_send_len(const char *command, short len,
+                                  gsm_at_callback_t callback, void *user_data)
+{
+  uint8_t length = 0;
+	at_send_buff_index = (at_send_buff_index + 1) & 0x03;
+	if (at_send_buff[at_send_buff_index].stt != GSM_SBUF_IDLE) {
+		return GSM_AT_BUSY;
+	}
+	
+	memcpy(at_send_buff[at_send_buff_index].buff, command, len);
+	
+	at_send_buff[at_send_buff_index].user_data = user_data;
+	at_send_buff[at_send_buff_index].callback = callback;
+
+	if (at_send_buff_works) {
+		at_send_buff[at_send_buff_index].stt = GSM_SBUF_FILL;
+		at_send_buff[at_send_buff_index].len = len;
+	} else {
+		at_send_buff_works = 1;
+		uart_send(&global_uart, at_send_buff[at_send_buff_index].buff, len);
+		at_send_buff[at_send_buff_index].stt = GSM_SBUF_SEND;
+	}
+	
+  return GSM_AT_STARTED;
+}
+
 gsm_at_start_result_t gsm_at_send(const char *command, short timeout_ms,
                                   gsm_at_callback_t callback, void *user_data)
 {
@@ -189,19 +249,27 @@ gsm_at_start_result_t gsm_at_send(const char *command, short timeout_ms,
 }
 
 static void gsm_at_connected_callback(const gsm_at_response_t *response) {
-	if (response->result == GSM_AT_OK) {
+	if (response->result == GSM_AT_ERROR) {
 		
 	}
+	gsm_at_send("AT+MIPOPEN=0,\"TCP\",\"47.107.28.40\",19980", 900, 0, 0);
 }
 
 static void gsm_do_connect() {
-	gsm_at_send("AT+MIPOPEN=0,\"TCP\",\"47.107.28.40\",19980", 900, gsm_at_connected_callback, 0);
+	gsm_at_send("AT+MIPCLOSE=0", 900, gsm_at_connected_callback, 0);
+}
+
+static void gsm_at_mipcfg_callback(const gsm_at_response_t *response)
+{
+	if (response->result == GSM_AT_OK) {
+		gsm_do_connect();
+	}
 }
 
 static void gsm_at_mipcall_callback(const gsm_at_response_t *response)
 {
 	if (response->result == GSM_AT_OK) {
-		gsm_do_connect();
+		gsm_at_send("AT+MIPCFG=\"encoding\",0", 900, gsm_at_mipcfg_callback, 0);
 	}
 }
 
@@ -235,12 +303,14 @@ static void gsm_at_callback(const gsm_at_response_t *response)
 
 static char tcp_send_buff[128];
 static void gsm_send_data(const char *buff, uint16_t length) {
-	uint8_t len = sprintf(tcp_send_buff, "AT+MIPSEND=0,%u,\"%s\"", length, buff);
+	uint8_t len = sprintf(tcp_send_buff, "AT+MIPSEND=0,%u", length, buff);
 	gsm_at_send(tcp_send_buff, 900, 0, 0);
+	gsm_at_send_len(buff, length, 0, 0); 
 }
 
 void gsm_init(void)
 {
+	eeprom_read((char*)&gsm_id, 0, sizeof(gsm_id));
 	uart_init(&global_uart);
 	uart_set_callback(&global_uart, byte_callback);
 	gsm_at_send("AT", 900, gsm_at_callback, 0);	

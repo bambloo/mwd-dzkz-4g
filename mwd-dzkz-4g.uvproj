@@ -431,6 +431,11 @@
               <FileType>2</FileType>
               <FilePath>.\drivers\isr.a51</FilePath>
             </File>
+            <File>
+              <FileName>eeprom.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\drivers\eeprom.c</FilePath>
+            </File>
           </Files>
         </Group>
       </Groups>

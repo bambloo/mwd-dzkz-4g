@@ -1,23 +1,11 @@
 import { createServer } from "net";
+import { DeviceManager } from "./device.ts";
 
 const host = "0.0.0.0";
 const port = 19980;
 
 const server = createServer((socket) => {
-  const peer = `${socket.remoteAddress}:${socket.remotePort}`;
-  console.log(`Client connected: ${peer}`);
-
-  socket.on("data", (data: Buffer) => {
-    console.log(`Received ${data.length} bytes from ${peer}: ${data.toString()}`);
-  });
-
-  socket.on("error", (error: Error) => {
-    console.error(`Client error (${peer}):`, error);
-  });
-
-  socket.on("close", () => {
-    console.log(`Client disconnected: ${peer}`);
-  });
+  DeviceManager.instance.onConnection(socket);
 });
 
 server.on("error", (error: Error) => {
