@@ -145,8 +145,15 @@ gsm_at_start_result_t gsm_at_send(const char *command, short timeout_ms,
   return GSM_AT_STARTED;
 }
 
+static void gsm_at_connected_callback(const gsm_at_response_t *response) {
+
+}
+
 static void gsm_at_mipcall_callback(const gsm_at_response_t *response)
 {
+	if (response->result == GSM_AT_OK) {
+		gsm_at_send("AT+MIPOPEN=0,\"TCP\",\"47.107.28.40\",19980", 900, gsm_at_mipcall_callback, 0);
+	}
 }
 
 static void gsm_at_cereg_callback(const gsm_at_response_t *response)
