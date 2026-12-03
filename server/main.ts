@@ -8,7 +8,7 @@ const server = createServer((socket) => {
   console.log(`Client connected: ${peer}`);
 
   socket.on("data", (data: Buffer) => {
-    console.log(`Received ${data.length} bytes from ${peer}: ${data.toString("hex")}`);
+    console.log(`Received ${data.length} bytes from ${peer}: ${data.toString()}`);
   });
 
   socket.on("error", (error: Error) => {
