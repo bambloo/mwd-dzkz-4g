@@ -16,6 +16,12 @@ class Device {
 
     constructor(socket: Socket) {
         this.socket = socket;
+        socket.write = new Proxy(socket.write, {
+            apply(target, thisArg, args) {
+                console.log("socket write:", args[0]?.toString());
+                return Reflect.apply(target, thisArg, args);
+            },
+        });
         socket.on("data", (data: Buffer) => {
             this.command += data.toString();
             this.handle_command();
@@ -26,6 +32,8 @@ class Device {
         while (this.command.indexOf("#") >= 0) {
             const c = this.command.slice(0, this.command.indexOf("#"));
             this.command = this.command.slice(this.command.indexOf("#") + 1);
+
+            console.log(c)
             const spl = c.split(",");
             const fun = spl[0];
             (this as any)[fun](...spl.slice(1));
