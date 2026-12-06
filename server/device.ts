@@ -24,6 +24,7 @@ class Device {
             },
         });
         socket.on("data", (data: Buffer) => {
+            console.log(data.toString('hex'))
             this.command += data.toString();
             this.handle_command();
         });
@@ -71,7 +72,7 @@ class Device {
                 () => {
                     console.log(`heartbeat timeout: ${this.device_info.id}`);
                     this.socket?.destroy();
-                    
+
                     clearTimeout(this.heartbeatTimer);
                     this.heartbeatTimer = undefined;
                 },

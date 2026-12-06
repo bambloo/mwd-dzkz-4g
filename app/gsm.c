@@ -37,6 +37,15 @@ gsm_at_response_t completed;
 static at_parse_state_t at_state = AT_START;
 static int8_t s_cursor = 0;
 
+static void gsm_do_connect();
+static void gsm_send_data(const char *buff, uint16_t length);
+
+static void* gsm_heartbeat_timeout = NULL;
+void gsm_heartbeat_callback(void* param) {
+	gsm_send_data("b#", 2);
+	UNUSED(param);
+}
+
 typedef struct at_send_buff {
 	uint8_t buff[GSM_AT_COMMAND_MAX + 2];
 	gsm_at_callback_t callback;
@@ -51,8 +60,6 @@ static uint8_t at_sent_buff_index = 0;
 static uint8_t at_chck_buff_index = 1;
 static uint8_t at_send_buff_works = 0;
 
-static void gsm_do_connect();
-static void gsm_send_data(const char *buff, uint16_t length);
 static void gsm_timed_reconnect(void* user_data) {
 	gsm_do_connect();
 	UNUSED(user_data);
@@ -110,6 +117,7 @@ static void on_at_pair() {
 				sprintf(str_buf, "i,%s#", gsm_id.id);
 				gsm_send_data(str_buf, 21);
 			}
+			gsm_heartbeat_timeout = task_add(1, 30000, gsm_heartbeat_callback, 0);
 		} else {
 			task_add(3000, 0, gsm_timed_reconnect, 0);
 		}
@@ -262,6 +270,7 @@ static void gsm_at_connected_callback(const gsm_at_response_t *response) {
 }
 
 static void gsm_do_connect() {
+	task_remove(gsm_heartbeat_timeout);
 	gsm_at_send("AT+MIPCLOSE=0", 900, gsm_at_connected_callback, 0);
 }
 
