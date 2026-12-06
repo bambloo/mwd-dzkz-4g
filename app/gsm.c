@@ -88,7 +88,12 @@ uint8_t rtcp_rem = 0;
 uint8_t *rtcp_buf = 0;
 
 static void on_data() {
-	
+	if (rtcp_buf[0] == 'i') {
+		memcpy(gsm_id.id, &rtcp_buf[2], 16);
+		gsm_id.id[16] = 0;
+		
+		eeprom_write(0, (char*)&gsm_id, sizeof(gsm_id));
+	}
 }
 
 static void on_at_pair() {
@@ -100,9 +105,9 @@ static void on_at_pair() {
 		val = *(uint32_t*)(at_pair.value + 1);
 		if (val == *(uint32_t*)"0,0" || val == *(uint32_t*)"0,80") {
 			if (gsm_id.id[0] == 0xFF) {
-				gsm_send_data("id,unknown#", 11);
+				gsm_send_data("i,unknown#", 11);
 			} else {
-				sprintf(str_buf, "id,%s#", gsm_id.id);
+				sprintf(str_buf, "i,%s#", gsm_id.id);
 				gsm_send_data(str_buf, 21);
 			}
 		} else {
@@ -131,7 +136,7 @@ static void on_at_pair() {
 			}
 			on_data();
 			
-			at_state = AT_RTCP;
+			at_state = AT_START;
 		}
 	} else if (key == *(uint32_t*)"CME ") {
 		at_complete(GSM_AT_ERROR);

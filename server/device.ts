@@ -40,10 +40,10 @@ class Device {
         }
     }
 
-    id(id: string) {
+    i(id: string) {
         if (id == "unknown") {
             this.device_info.id = randomBytes(8).toString("hex");
-            this.socket?.write(`id,${this.device_info.id}#`);
+            this.socket?.write(`i,${this.device_info.id}#`);
         } else {
             this.device_info.id = id;
             DeviceManager.instance.registerDevice(this);
