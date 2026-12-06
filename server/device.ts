@@ -26,6 +26,7 @@ class Device {
         socket.on("data", (data: Buffer) => {
             console.log(data.toString('hex'))
             this.command += data.toString();
+            console.log(this.command)
             this.handle_command();
         });
         socket.on("close", () => {
