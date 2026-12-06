@@ -9,6 +9,7 @@ class Device {
     socket?: Socket;
     private input: Buffer = Buffer.alloc(0);
     private command: string = "";
+    private heartbeatTimer?: ReturnType<typeof setTimeout>;
 
     public device_info: DeviceInfo = {
         id: "unknown",
@@ -26,6 +27,14 @@ class Device {
             this.command += data.toString();
             this.handle_command();
         });
+        socket.on("close", () => {
+            if (this.heartbeatTimer) {
+                clearTimeout(this.heartbeatTimer);
+                this.heartbeatTimer = undefined;
+            }
+            DeviceManager.instance.onDisconnect(this);
+        });
+        this.resetHeartbeatTimeout();
     }
 
     handle_command() {
@@ -33,7 +42,7 @@ class Device {
             const c = this.command.slice(0, this.command.indexOf("#"));
             this.command = this.command.slice(this.command.indexOf("#") + 1);
 
-            console.log(c)
+            console.log(c);
             const spl = c.split(",");
             const fun = spl[0];
             (this as any)[fun](...spl.slice(1));
@@ -49,6 +58,27 @@ class Device {
             DeviceManager.instance.registerDevice(this);
         }
     }
+
+    b() {
+        this.resetHeartbeatTimeout();
+    }
+
+    private resetHeartbeatTimeout() {
+        if (this.heartbeatTimer) {
+            this.heartbeatTimer.refresh();
+        } else {
+            this.heartbeatTimer = setTimeout(
+                () => {
+                    console.log(`heartbeat timeout: ${this.device_info.id}`);
+                    this.socket?.destroy();
+                    
+                    clearTimeout(this.heartbeatTimer);
+                    this.heartbeatTimer = undefined;
+                },
+                2 * 60 * 1000,
+            );
+        }
+    }
 }
 
 export class DeviceManager {
@@ -59,6 +89,13 @@ export class DeviceManager {
     public onConnection(socket: Socket) {
         const device = new Device(socket);
         this.unregistered_devices.add(device);
+    }
+
+    public onDisconnect(device: Device) {
+        this.unregistered_devices.delete(device);
+        if (this.device_map.get(device.device_info.id) === device) {
+            this.device_map.delete(device.device_info.id);
+        }
     }
 
     private constructor() {}
