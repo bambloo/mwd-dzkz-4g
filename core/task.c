@@ -31,14 +31,13 @@ xdata task_t timeout_items[TIMEOUT_ITEM_NUM];
 blist_t timeout_empty_list;
 blist_t timeout_count_list;
 
-void task_tick_isr(void) interrupt 1
+void timer1_int (void) interrupt 3
 {
-  timeout_count += 1;
-  TF0 = 0;
+ 	timeout_count += 1;
+  TF1 = 0;                 // clear timer
 }
 
 void task_init(void) {
-	
 	int i;
   blist_init(&timeout_empty_list);
   blist_init(&timeout_count_list);
@@ -47,14 +46,13 @@ void task_init(void) {
     blist_insert_tail(&timeout_empty_list, &timeout_items[i].norm_node);
   }
 	
-  AUXR |= 0x80;
-  TMOD &= 0xF0;
-  TL0 = (unsigned char)(TIMER0_RELOAD & 0xFF);
-  TH0 = (unsigned char)(TIMER0_RELOAD >> 8);
-  TF0 = 0;
-  ET0 = 1;
-  EA = 1;
-  TR0 = 1;
+	AUXR &= 0xBF;                   // 12T mode
+	TMOD &= 0x0F;                   // timer, auto-reload
+	TL1 = 0xFB;                     // 
+	TH1 = 0xF2;                     //
+	TF1 = 0;                        // clear it
+	ET1 = 1;                        // enable it
+	TR1 = 1;                        // start
 }
 
 task_handle_t task_add(short delay, short slice, task_routine_t routine,
