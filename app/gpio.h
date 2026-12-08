@@ -3,12 +3,15 @@
 
 #include "stc8h.h"
 
-#define XXD P03
-#define GZD P04 
-#define DJSD P52
+#define AQXD  P35
+#define XXD 	P36
+#define DJSD  P04
+#define GZD		P25
 
-#define G_EN P14
-#define GSM_VDD_EN P15
+#define SK1 	P01
+#define SK2		P53
+#define SK3		P05
+#define SK4		P06
 
 void gpio_init();
 int gpio_get_pin(int port, int pin);
