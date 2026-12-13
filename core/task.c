@@ -99,7 +99,6 @@ void task_check(void)
   if (timeout_count == 0) {
     return;
   }
-  
   //HAL_NVIC_DisableIRQ(TIM2_IRQn);
   
   for (node = timeout_count_list.head.next; node != &timeout_count_list.head; node = node->next) {

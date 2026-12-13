@@ -1,0 +1,64 @@
+#ifndef _LEDSEG_H_
+#define _LEDSEG_H_
+
+#include "defines.h"
+
+#define GPIO_BIT(shift) (1 << shift)
+#define LEDSEG_A  GPIO_BIT(5)
+#define LEDSEG_B  GPIO_BIT(8)
+#define LEDSEG_C  GPIO_BIT(1)
+#define LEDSEG_D  GPIO_BIT(3)
+#define LEDSEG_E  GPIO_BIT(4)
+#define LEDSEG_F  GPIO_BIT(6)
+#define LEDSEG_G  GPIO_BIT(15)
+#define LEDSEG_DP GPIO_BIT(2)
+
+#define LEDSEG_PATTERN_ALL_ON (LEDSEG_A | LEDSEG_B | LEDSEG_C | LEDSEG_D | LEDSEG_E | LEDSEG_F | LEDSEG_G | LEDSEG_DP)
+
+//#define LEDSEG_A  GPIO_BIT(0)
+//#define LEDSEG_B  GPIO_BIT(1)
+//#define LEDSEG_C  GPIO_BIT(2)
+//#define LEDSEG_D  GPIO_BIT(3)
+//#define LEDSEG_E  GPIO_BIT(4)
+//#define LEDSEG_F  GPIO_BIT(5)
+//#define LEDSEG_G  GPIO_BIT(6)
+//#define LEDSEG_DP GPIO_BIT(7)
+
+#define LEDSEG_PATTERN_0	(LEDSEG_A | LEDSEG_B | LEDSEG_C | LEDSEG_D | LEDSEG_E | LEDSEG_F)
+#define LEDSEG_PATTERN_1	(LEDSEG_B | LEDSEG_C)
+#define LEDSEG_PATTERN_2	(LEDSEG_A | LEDSEG_B | LEDSEG_D | LEDSEG_E | LEDSEG_G)
+#define LEDSEG_PATTERN_3	(LEDSEG_A | LEDSEG_B | LEDSEG_C | LEDSEG_D | LEDSEG_G)
+#define LEDSEG_PATTERN_4	(LEDSEG_B | LEDSEG_C | LEDSEG_F | LEDSEG_G)
+#define LEDSEG_PATTERN_5	(LEDSEG_A | LEDSEG_C | LEDSEG_D | LEDSEG_F | LEDSEG_G)
+#define LEDSEG_PATTERN_6	(LEDSEG_A | LEDSEG_C | LEDSEG_D | LEDSEG_E | LEDSEG_F |LEDSEG_G)
+#define LEDSEG_PATTERN_7	(LEDSEG_A | LEDSEG_B | LEDSEG_C)
+#define LEDSEG_PATTERN_8	(LEDSEG_A | LEDSEG_B | LEDSEG_C | LEDSEG_D | LEDSEG_E | LEDSEG_F | LEDSEG_G)
+#define LEDSEG_PATTERN_9	(LEDSEG_A | LEDSEG_B | LEDSEG_C | LEDSEG_D | LEDSEG_F | LEDSEG_G)
+
+#define LEDSEG_PATTERN_MINUS (LEDSEG_G)
+
+#define LEDSEG_PATTERN_A  (LEDSEG_A | LEDSEG_B | LEDSEG_C | LEDSEG_E | LEDSEG_F | LEDSEG_G)
+#define LEDSEG_PATTERN_B	(LEDSEG_C | LEDSEG_D | LEDSEG_E | LEDSEG_F | LEDSEG_G)
+#define LEDSEG_PATTERN_L  (LEDSEG_D | LEDSEG_E | LEDSEG_F)
+#define LEDSEG_PATTERN_C  (LEDSEG_PATTERN_L | LEDSEG_A)
+#define LEDSEG_PATTERN_D  (LEDSEG_B | LEDSEG_C | LEDSEG_D | LEDSEG_E | LEDSEG_G)
+#define LEDSEG_PATTERN_E  (LEDSEG_A | LEDSEG_D | LEDSEG_E | LEDSEG_F | LEDSEG_G)
+#define LEDSEG_PATTERN_F  (LEDSEG_A | LEDSEG_E | LEDSEG_F | LEDSEG_G)
+#define LEDSEG_PATTERN_H  (LEDSEG_B | LEDSEG_C | LEDSEG_E | LEDSEG_F | LEDSEG_G)
+#define LEDSEG_PAATERN_P	(LEDSEG_A | LEDSEG_B | LEDSEG_E | LEDSEG_F | LEDSEG_G)
+#define LEDSEG_PATTERN_U	(LEDSEG_B | LEDSEG_C | LEDSEG_D | LEDSEG_E | LEDSEG_F)
+#define LEDSEG_PATTERN_MC (LEDSEG_A | LEDSEG_B | LEDSEG_C | LEDSEG_D)
+
+extern unsigned int NUMBER_PATTERN[];
+
+void ledseg_all_on();
+void ledseg_all_off();
+
+void ledseg_set_hex(unsigned val);
+void ledseg_set_dec(unsigned val, uint8_t dot);
+
+void ledseg_set_vol(unsigned int val, uint8_t dot);
+void ledseg_set_cur(unsigned int val, uint8_t dot);
+void ledseg_set_err(unsigned char val);
+
+#endif

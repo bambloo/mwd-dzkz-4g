@@ -392,14 +392,14 @@
               <FilePath>.\core\task.c</FilePath>
             </File>
             <File>
-              <FileName>list.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\core\list.c</FilePath>
-            </File>
-            <File>
               <FileName>kernel.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\core\kernel.c</FilePath>
+            </File>
+            <File>
+              <FileName>mode.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\core\mode.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -415,6 +415,46 @@
               <FileName>gsm.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\app\gsm.c</FilePath>
+            </File>
+            <File>
+              <FileName>detect.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\app\detect.c</FilePath>
+            </File>
+            <File>
+              <FileName>relay.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\app\relay.c</FilePath>
+            </File>
+            <File>
+              <FileName>remote.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\app\remote.c</FilePath>
+            </File>
+            <File>
+              <FileName>timed-relay.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\app\timed-relay.c</FilePath>
+            </File>
+            <File>
+              <FileName>mode-countdown.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\app\mode-countdown.c</FilePath>
+            </File>
+            <File>
+              <FileName>param.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\app\param.c</FilePath>
+            </File>
+            <File>
+              <FileName>mode-main.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\app\mode-main.c</FilePath>
+            </File>
+            <File>
+              <FileName>mode-setup.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\app\mode-setup.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -435,6 +475,16 @@
               <FileName>eeprom.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\drivers\eeprom.c</FilePath>
+            </File>
+            <File>
+              <FileName>ledseg.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\drivers\ledseg.c</FilePath>
+            </File>
+            <File>
+              <FileName>key.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\drivers\key.c</FilePath>
             </File>
           </Files>
         </Group>

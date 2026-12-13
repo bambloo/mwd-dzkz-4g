@@ -6,7 +6,7 @@
 #include "uart.h"
 #include "eeprom.h"
 
-#define GSM_AT_COMMAND_MAX 126
+#define GSM_AT_COMMAND_MAX 62
 #define AT_MATCH_CME 0x01
 #define AT_MATCH_CMS 0x02
 #define AT_ERROR_KEY_LENGTH 10
@@ -100,6 +100,9 @@ static void on_data() {
 		gsm_id.id[16] = 0;
 		
 		eeprom_write(0, (char*)&gsm_id, sizeof(gsm_id));
+		
+		sprintf(str_buf, "i,%s#", gsm_id.id);
+		gsm_send_data(str_buf, 19);
 	}
 }
 
@@ -112,10 +115,10 @@ static void on_at_pair() {
 		val = *(uint32_t*)(at_pair.value + 1);
 		if (val == *(uint32_t*)"0,0" || val == *(uint32_t*)"0,80") {
 			if (gsm_id.id[0] == 0xFF) {
-				gsm_send_data("i,unknown#", 11);
+				gsm_send_data("i,unknown#", 10);
 			} else {
 				sprintf(str_buf, "i,%s#", gsm_id.id);
-				gsm_send_data(str_buf, 21);
+				gsm_send_data(str_buf, 19);
 			}
 			gsm_heartbeat_timeout = task_add(1, 30000, gsm_heartbeat_callback, 0);
 		} else {
@@ -259,6 +262,7 @@ gsm_at_start_result_t gsm_at_send(const char *command, short timeout_ms,
 		at_send_buff[at_send_buff_index].stt = GSM_SBUF_SEND;
 	}
 	
+	UNUSED(timeout_ms);
   return GSM_AT_STARTED;
 }
 

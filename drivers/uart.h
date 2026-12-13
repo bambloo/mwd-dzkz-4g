@@ -6,7 +6,7 @@
 typedef void (*byte_callback_t)(uint8_t byte);
 typedef struct {
   uint8_t  recv_dma[32];
-  uint8_t  send_buf[128];
+  uint8_t  send_buf[64];
   
   uint8_t  last_dma;  
   byte_callback_t callback;
