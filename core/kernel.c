@@ -27,7 +27,10 @@
  void mode_countdown_key(int, int);
 
 void kernel_init() {
-  task_init();
+//	EA = 1;
+	P_SW2 |= 0x80;
+	
+	task_init();
   gsm_init();
 //  task_add(1000, 1000, kernel_task_3s, 0);
 	
@@ -35,8 +38,8 @@ void kernel_init() {
 	mode_setup(MODE_MAIN, mode_main_key, mode_main_init, NULL);
 //	mode_setup(MODE_COUNTDOWN, mode_countdown_key, mode_countdown_init, NULL);
 	
-	mode_switch(MODE_SETUP, 0);
-	
+//	mode_switch(MODE_SETUP, 0);
+//	
 //	param_load();
 //	remote_init();
 }
@@ -46,10 +49,10 @@ void kernel_entry(void) {
 	
   while(1) {
     task_check();
-		keys_check();
+//		keys_check();
 		uart_check(&global_uart);
 //		
 //		remote_check();
-		mode_tick();
+//		mode_tick();
   }
 }

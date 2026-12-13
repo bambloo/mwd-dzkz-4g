@@ -9,8 +9,8 @@
 #include "param.h"
 #include "timed-relay.h"
 
-#define DETECT_CHANNEL_CNT 4
-#define DETECT_STATIC_CNT 20
+#define DETECT_CHANNEL_CNT 2
+#define DETECT_STATIC_CNT 40
 
 #define VOL2ADC(v) ((uint32_t)(v * v * 1.3169915f))
 #define CUR2ADC(i) ((uint32_t)(i * i * 26.188806f))
@@ -111,13 +111,13 @@ static void displayer(void *param) {
   if (global_error) {
     ledseg_set_err(global_error - 1);
   } else {
-		if (current_dis_val < 3) {
+		if (current_dis_val < 1) {
 			ledseg_set_cur((uint32_t)sqrt(stats[current_dis_val].rms2 * 100) * stats[current_dis_val].c1 / stats[current_dis_val].c2, 0);
 		} else {
 			ledseg_set_vol((uint32_t)sqrt(stats[current_dis_val].rms2 * 100) * stats[current_dis_val].c1 / stats[current_dis_val].c2, 0);
 		}
-		current_dis_val += 3;
-    if (current_dis_val >= 4) {
+		current_dis_val += 1;
+    if (current_dis_val >= 2) {
       current_dis_val = 0;
     }
   }
@@ -146,12 +146,12 @@ static void detector(void *param) {
 //  }
 //#endif
 
-#if DETECT_CHANNEL_CNT > 3
+#if DETECT_CHANNEL_CNT > 1
   va = detect_load_dac(0xCA);
   vb = detect_load_dac(0xCB);
 //  vc = detect_load_dac(0xCC);
 
-  status = detect_add_stat(3, va - vb);
+  status = detect_add_stat(1, va - vb);
 
   if (status) {
     if (status == 1) {
@@ -246,55 +246,55 @@ static void detector(void *param) {
 static void init_stats() {
   memset(stats, 0, sizeof(stats));
   stats[0].min = CUR2ADC(0.5f);
-  stats[1].min = CUR2ADC(0.5f);
-  stats[2].min = CUR2ADC(0.5f);
-  stats[3].min = VOL2ADC(150L);
-#if DETECT_CHANNEL_CNT > 4
-  stats[4].min = VOL2ADC(150L);
-  stats[5].min = VOL2ADC(150L);
-#endif
+  stats[1].min = VOL2ADC(190L);
+//  stats[2].min = CUR2ADC(0.5f);
+//  stats[3].min = VOL2ADC(150L);
+//#if DETECT_CHANNEL_CNT > 4
+//  stats[4].min = VOL2ADC(150L);
+//  stats[5].min = VOL2ADC(150L);
+//#endif
 
   stats[0].max = max_cur_val;
-  stats[1].max = max_cur_val;
-  stats[2].max = max_cur_val;
-  stats[3].max = VOL2ADC(400L);
-#if DETECT_CHANNEL_CNT > 4
-  stats[4].max = VOL2ADC(400L);
-  stats[5].max = VOL2ADC(400L);
-#endif
+  stats[1].max = VOL2ADC(436L);
+//  stats[2].max = max_cur_val;
+//  stats[3].max = VOL2ADC(400L);
+//#if DETECT_CHANNEL_CNT > 4
+//  stats[4].max = VOL2ADC(400L);
+//  stats[5].max = VOL2ADC(400L);
+//#endif
 
   stats[0].wmin = CUR2ADC(0.5f);
-  stats[1].wmin = CUR2ADC(0.5f);
-  stats[2].wmin = CUR2ADC(0.5f);
-  stats[3].wmin = VOL2ADC(150L);
-#if DETECT_CHANNEL_CNT > 4
-  stats[4].wmin = VOL2ADC(150L);
-  stats[5].wmin = VOL2ADC(150L);
-#endif
+  stats[1].wmin = VOL2ADC(190L);
+//  stats[2].wmin = CUR2ADC(0.5f);
+//  stats[3].wmin = VOL2ADC(150L);
+//#if DETECT_CHANNEL_CNT > 4
+//  stats[4].wmin = VOL2ADC(150L);
+//  stats[5].wmin = VOL2ADC(150L);
+//#endif
 
   stats[0].wmax = max_cur_val;
-  stats[1].wmax = max_cur_val;
-  stats[2].wmax = max_cur_val;
-  stats[3].wmax = VOL2ADC(400L);
-#if DETECT_CHANNEL_CNT > 4
-  stats[4].wmax = VOL2ADC(400L);
-  stats[5].wmax = VOL2ADC(400L);
-#endif
+  stats[1].wmax = VOL2ADC(436L);
+//  stats[2].wmax = max_cur_val;
+//  stats[3].wmax = VOL2ADC(400L);
+//#if DETECT_CHANNEL_CNT > 4
+//  stats[4].wmax = VOL2ADC(400L);
+//  stats[5].wmax = VOL2ADC(400L);
+//#endif
 
   stats[0].c1 = 400;
   stats[0].c2 = 2047L;
-  stats[1].c1 = 400;
-  stats[1].c2 = 2047L;
-  stats[2].c1 = 400;
-  stats[2].c2 = 2047L;
-  stats[3].c1 = 198;
-  stats[3].c2 = 2047L;
-#if DETECT_CHANNEL_CNT > 4
-  stats[4].c1 = 1554L;
-  stats[4].c2 = 20470L;
-  stats[5].c1 = 1554L;
-  stats[5].c2 = 20470L;
-#endif
+  stats[1].c1 = 1554L;
+  stats[1].c2 = 20470L;
+//  stats[2].c1 = 400;
+//  stats[2].c2 = 2047L;
+//  stats[3].c1 = 198;
+//  stats[3].c2 = 2047L;
+//#if DETECT_CHANNEL_CNT > 4
+//  stats[4].c1 = 1554L;
+//  stats[4].c2 = 20470L;
+//  stats[5].c1 = 1554L;
+//  stats[5].c2 = 20470L;
+//#endif
 }
 
 void detect_init() {

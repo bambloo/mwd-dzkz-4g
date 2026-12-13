@@ -24,11 +24,10 @@ void uart_debug(bambloo_uart_t * uart) {
 void uart_init(bambloo_uart_t *uart) {
   uart->last_dma = 0;
   
-  uart->send_buf[0] = 0x3c;
-  uart->send_buf[1] = 0xc3;
-  
   P1M0 &= 0xFC;
   P1M1 &= 0xFC;
+	
+	P1 |= 0x03;
   
 	IE2 &= 0xFE;	// turn off UART2 interrupt
 	
