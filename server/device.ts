@@ -63,6 +63,10 @@ class Device {
         this.resetHeartbeatTimeout();
     }
 
+    s(status: number, vol: number, cur: number, cd: number) {
+        console.log(`status: ${status}, vol: ${vol}, cur: ${cur}, cd: ${cd}`);
+    }
+
     private resetHeartbeatTimeout() {
         if (this.heartbeatTimer) {
             this.heartbeatTimer.refresh();

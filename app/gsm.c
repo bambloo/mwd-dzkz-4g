@@ -59,6 +59,7 @@ static uint8_t at_send_buff_index = 0;
 static uint8_t at_sent_buff_index = 0;
 static uint8_t at_chck_buff_index = 1;
 static uint8_t at_send_buff_works = 0;
+static uint8_t connected = 0;
 
 static void gsm_timed_reconnect(void* user_data) {
 	gsm_do_connect();
@@ -90,7 +91,6 @@ static void at_complete(gsm_at_result_t result)
 }
 
 uint8_t str_buf[32];
-uint8_t send_buf[16];
 uint8_t rtcp_rem = 0;
 uint8_t *rtcp_buf = 0;
 
@@ -120,8 +120,10 @@ static void on_at_pair() {
 				sprintf(str_buf, "i,%s#", gsm_id.id);
 				gsm_send_data(str_buf, 19);
 			}
+			connected = 1;
 			gsm_heartbeat_timeout = task_add(1, 30000, gsm_heartbeat_callback, 0);
 		} else {
+			connected = 0;
 			task_add(3000, 0, gsm_timed_reconnect, 0);
 		}
 	} else if (key == *(uint32_t*)"CPIN"){
@@ -129,12 +131,14 @@ static void on_at_pair() {
 	} else if (key == *(uint32_t*)"CERE"){
 	} else if (key == *(uint32_t*)"MIPC"){
 		if (((uint32_t*)at_pair.key + 1) == *(uint32_t*)"LOSE") {
+			connected = 0;
 			task_add(3000, 0, gsm_timed_reconnect, 0);
 		}
 	} else if (key == *(uint32_t*)"MIPS"){
 	} else if (key == *(uint32_t*)"MIPU"){
 		val = *(uint32_t*)(at_pair.value + 2);
 		if (val == *(uint32_t*)"disc") {
+			connected = 0;
 			task_add(3000, 0, gsm_timed_reconnect, 0);
 		} else if (val == *(uint32_t*)"rtcp") {
 			rtcp_rem = at_pair.value[10] - '0';
@@ -152,6 +156,7 @@ static void on_at_pair() {
 	} else if (key == *(uint32_t*)"CME ") {
 		at_complete(GSM_AT_ERROR);
 	} else {
+		connected = 0;
 		task_add(3000, 0, gsm_timed_reconnect, 0);
 	}
 }
@@ -333,4 +338,12 @@ void gsm_init(void)
 	uart_init(&global_uart);
 	uart_set_callback(&global_uart, byte_callback);
 	gsm_at_send("AT", 900, gsm_at_callback, 0);	
+}
+
+void gsm_send_status(uint16_t status, uint16_t vol, uint16_t cur, uint16_t cd) {
+	if (!connected) {
+		return;
+	}
+	uint8_t len = sprintf(str_buf, "s,%d,%d,%d,%d", status, vol, cur, cd);
+	gsm_send_data(str_buf, len);
 }
