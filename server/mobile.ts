@@ -316,8 +316,8 @@ export function startMobileServer() {
         const client = mariadb.createPool({
             host: process.env.MARIADB_HOST || "127.0.0.1",
             port,
-            user: process.env.MARIADB_USER || "root",
-            password: process.env.MARIADB_PASSWORD || "",
+            user: process.env.MARIADB_USER || "mwd",
+            password: process.env.MARIADB_PASSWORD || "mwdhuang",
             database: process.env.MARIADB_DATABASE || "mwd_dzkz",
             connectionLimit: 5,
             foundRows: true,
