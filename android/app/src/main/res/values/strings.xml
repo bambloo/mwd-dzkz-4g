@@ -30,7 +30,7 @@
     <string name="remove_confirm">Unbind device?</string>
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
-    <string name="device_id_hint">Device ID (16 hexadecimal characters)</string>
+    <string name="device_id_hint">Device ID (8 digits)</string>
     <string name="device_name_hint">Device name</string>
     <string name="location_hint">Location (optional)</string>
     <string name="device_code_hint">Device binding code</string>

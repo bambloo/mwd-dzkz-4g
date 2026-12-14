@@ -211,7 +211,7 @@ public class HomeFragment extends Fragment {
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             String deviceId = fields.deviceId.getText().toString().trim();
             String label = fields.deviceNameInput.getText().toString().trim();
-            if (label.isEmpty() || (adding && !deviceId.matches("[0-9a-fA-F]{16}"))) {
+            if (label.isEmpty() || (adding && !deviceId.matches("[0-9]{8}"))) {
                 activity.message(getString(R.string.invalid_device_name)); return;
             }
             try {

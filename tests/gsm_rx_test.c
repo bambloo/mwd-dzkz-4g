@@ -39,14 +39,23 @@ static void feed(const char *data) {
 
 int main(int argc, char **argv) {
   if (argc == 2 && strcmp(argv[1], "--id") == 0) {
-    feed("i,01234567");
+    feed("i,0123");
     assert(id_writes == 0);
-    feed("89abcdef#");
-    assert(id_writes == 1 && strcmp(param_get_gsm_id(), "0123456789abcdef") == 0);
-    assert(at_send_buff[2].len == 19);
-    assert(memcmp(at_send_buff[2].buff, "i,0123456789abcdef#", 19) == 0);
-    feed("i,short#i,0123456789abcdef0#");
+    feed("4567#");
+    assert(id_writes == 1 && strcmp(param_get_gsm_id(), "01234567") == 0);
+    assert(at_send_buff[2].len == 11);
+    assert(memcmp(at_send_buff[2].buff, "i,01234567#", 11) == 0);
+    feed("i,short#i,012345678#i,0123456a#");
     assert(id_writes == 1);
+    strcpy(at_pair.key, "MIPOPEN");
+    strcpy(at_pair.value, "\"0,0");
+    on_at_pair();
+    assert(at_send_buff[4].len == 11);
+    assert(memcmp(at_send_buff[4].buff, "i,01234567#", 11) == 0);
+    saved_id[0] = (char)-1;
+    on_at_pair();
+    assert(at_send_buff[6].len == 10);
+    assert(memcmp(at_send_buff[6].buff, "i,unknown#", 10) == 0);
     puts("GSM ID receive tests passed");
     return 0;
   }
@@ -77,10 +86,10 @@ int main(int argc, char **argv) {
     return 0;
   }
 
-  feed("i,01234567");
-  feed("89abcdef#");
-  assert(id_writes == 1 && memcmp(param_get_gsm_id(), "0123456789abcdef", 17) == 0);
-  feed("i,0123456789abcdeg#i,0123456789abcdef0#");
+  feed("i,0123");
+  feed("4567#");
+  assert(id_writes == 1 && memcmp(param_get_gsm_id(), "01234567", 9) == 0);
+  feed("i,0123456a#i,012345678#");
   assert(id_writes == 1);
   feed("01234567890123456789d,1#d,1#");
   assert(start_count == 4);

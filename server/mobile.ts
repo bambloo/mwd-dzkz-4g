@@ -209,7 +209,7 @@ class MobileService implements MobileRequestHandler {
         const { deviceId, name, location, code } = body;
         if (
             typeof deviceId !== "string" ||
-            !/^[0-9a-f]{16}$/i.test(deviceId) ||
+            !/^[0-9]{8}$/.test(deviceId) ||
             !this.validDetails(name, location) ||
             typeof code !== "string"
         ) {
@@ -223,7 +223,7 @@ class MobileService implements MobileRequestHandler {
         )
             return Promise.resolve(failure("Invalid binding code"));
         const record = {
-            deviceId: deviceId.toLowerCase(),
+            deviceId,
             ownerId: session.userId,
             name: name.trim(),
             location: location.trim(),
@@ -238,7 +238,7 @@ class MobileService implements MobileRequestHandler {
     private deviceUpdate(session: Session, body: any): Promise<MobileResult> {
         if (
             typeof body.deviceId !== "string" ||
-            !/^[0-9a-f]{16}$/.test(body.deviceId)
+            !/^[0-9]{8}$/.test(body.deviceId)
         )
             return Promise.resolve(failure("Invalid device ID"));
         const { name, location } = body;
@@ -259,7 +259,7 @@ class MobileService implements MobileRequestHandler {
     private deviceRemove(session: Session, body: any): Promise<MobileResult> {
         if (
             typeof body.deviceId !== "string" ||
-            !/^[0-9a-f]{16}$/.test(body.deviceId)
+            !/^[0-9]{8}$/.test(body.deviceId)
         )
             return Promise.resolve(failure("Invalid device ID"));
         return this.manager
@@ -272,7 +272,7 @@ class MobileService implements MobileRequestHandler {
     private deviceControl(session: Session, body: any): Promise<MobileResult> {
         if (
             typeof body.deviceId !== "string" ||
-            !/^[0-9a-f]{16}$/.test(body.deviceId)
+            !/^[0-9]{8}$/.test(body.deviceId)
         )
             return Promise.resolve(failure("Invalid device ID"));
         return this.manager

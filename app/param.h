@@ -3,7 +3,7 @@
 
 #include "defines.h"
 
-#define PARAM_GSM_ID_LENGTH 16
+#define PARAM_GSM_ID_LENGTH 8
 
 void param_load();
 

@@ -30,7 +30,7 @@
     <string name="remove_confirm">解绑设备？</string>
     <string name="cancel">取消</string>
     <string name="save">保存</string>
-    <string name="device_id_hint">设备 ID（16 位十六进制）</string>
+    <string name="device_id_hint">设备 ID（8 位数字）</string>
     <string name="device_name_hint">设备名称</string>
     <string name="location_hint">位置（可选）</string>
     <string name="device_code_hint">设备绑定码</string>

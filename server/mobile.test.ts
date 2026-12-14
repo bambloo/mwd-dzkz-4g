@@ -167,14 +167,16 @@ test(
             let connection: TestClient;
             let alice: string;
             let bob: string;
-            const id = randomBytes(8).toString("hex");
+            let id: string;
             const ready = server.listening
                 ? Promise.resolve()
                 : new Promise<void>((resolve) =>
                       server.once("listening", resolve),
                   );
             return ready
-                .then(() => {
+                .then(() => DeviceManager.instance.allocateDeviceId())
+                .then((allocatedId) => {
+                    id = allocatedId;
                     const ca = readFileSync(
                         process.env.TLS_TEST_CA || process.env.TLS_CERT!,
                     );
@@ -385,6 +387,9 @@ test(
                             error ? reject(error) : resolve(),
                         ),
                     )
+                        .then(() =>
+                            id ? client.query("DELETE FROM devices WHERE deviceId = ?", [id]) : undefined,
+                        )
                         .then(() =>
                             createdUsers.reduce(
                                 (chain, username) =>

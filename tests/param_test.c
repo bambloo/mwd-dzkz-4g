@@ -30,8 +30,8 @@ void eeprom_write(unsigned int dst, char *src, unsigned int number) {
 }
 
 int main(void) {
-	const char first_id[] = "0123456789abcdef";
-	const char second_id[] = "fedcba9876543210";
+	const char first_id[] = "01234567";
+	const char second_id[] = "87654321";
 	uint32_t address = 0x00123450UL;
 
 	memset(eeprom, 0xFF, sizeof(eeprom));
@@ -52,6 +52,11 @@ int main(void) {
 	param_load();
 	assert(param_get_remote_addr() == 0x000abc00UL);
 	assert(strcmp(param_get_gsm_id(), second_id) == 0);
+
+	memset(eeprom, 0xFF, sizeof(eeprom));
+	memcpy(eeprom + sizeof(address) + 1, "1234567890abcdef", 17);
+	param_load();
+	assert((uint8_t)param_get_gsm_id()[0] == 0xFF);
 
 	memset(eeprom, 0xFF, sizeof(eeprom));
 	memcpy(eeprom, &address, sizeof(address));

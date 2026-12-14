@@ -126,13 +126,18 @@ static void on_command() {
 	uint16_t minutes = 0;
 	switch (rx_command[0]) {
 	case 'i':
-		if (rx_length != 18 || rx_command[1] != ',') {
+		if (rx_length != PARAM_GSM_ID_LENGTH + 2 || rx_command[1] != ',') {
 			return;
+		}
+		for (index = 2; index < rx_length; index++) {
+			if (rx_command[index] < '0' || rx_command[index] > '9') {
+				return;
+			}
 		}
 		param_set_gsm_id(rx_command + 2);
 		
 		sprintf(str_buf, "i,%s#", param_get_gsm_id());
-		gsm_send_data(str_buf, 19);
+		gsm_send_data(str_buf, PARAM_GSM_ID_LENGTH + 3);
 		break;
 	case 'd':
 		if (rx_length < 3 || rx_command[1] != ',') {
@@ -189,7 +194,7 @@ static void on_at_pair() {
 				gsm_send_data("i,unknown#", 10);
 			} else {
 				sprintf(str_buf, "i,%s#", param_get_gsm_id());
-				gsm_send_data(str_buf, 19);
+				gsm_send_data(str_buf, PARAM_GSM_ID_LENGTH + 3);
 			}
 			start_heartbeat();
 		} else {

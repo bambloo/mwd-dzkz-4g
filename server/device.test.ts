@@ -12,6 +12,7 @@ class FakeSocket extends EventEmitter {
 
     write(message: string) {
         this.messages.push(message);
+        this.emit("write", message);
         return true;
     }
 
@@ -25,22 +26,49 @@ class FakeSocket extends EventEmitter {
 
 test("unbound devices are persisted, claimed atomically and retained on removal", async () => {
     const records = new Map<string, DeviceRecord>();
+    records.set("abcdef0123456789", {
+        deviceId: "abcdef0123456789", ownerId: "old-owner", name: "Old", location: "Old",
+    });
     let nullable = false;
+    let idLength = 16;
     let migrations = 0;
+    let collisions = 1;
     let failInsert = false;
     const database = {
         async query(sql: string, values: string[] = []) {
             if (sql.startsWith("CREATE TABLE")) return;
             if (sql.includes("information_schema.COLUMNS"))
-                return [{ isNullable: nullable ? "YES" : "NO" }];
+                return sql.includes("ownerId")
+                    ? [{ isNullable: nullable ? "YES" : "NO" }]
+                    : [{ maxLength: idLength }];
             if (sql.startsWith("ALTER TABLE")) {
-                nullable = true;
-                migrations++;
+                if (sql.includes("ownerId")) {
+                    nullable = true;
+                    migrations++;
+                } else idLength = 8;
                 return;
+            }
+            if (sql.startsWith("DELETE FROM devices")) {
+                let affectedRows = 0;
+                for (const id of records.keys()) {
+                    if (!/^[0-9]{8}$/.test(id)) {
+                        records.delete(id);
+                        affectedRows++;
+                    }
+                }
+                return { affectedRows };
             }
             if (sql.startsWith("INSERT")) {
                 if (failInsert) throw new Error("database unavailable");
                 const [deviceId] = values;
+                if (!sql.includes("ON DUPLICATE KEY UPDATE")) {
+                    if (collisions > 0) {
+                        collisions--;
+                        throw Object.assign(new Error("collision"), { code: "ER_DUP_ENTRY" });
+                    }
+                    if (records.has(deviceId))
+                        throw Object.assign(new Error("collision"), { code: "ER_DUP_ENTRY" });
+                }
                 if (!records.has(deviceId))
                     records.set(deviceId, { deviceId, ownerId: null, name: "", location: "" });
                 return;
@@ -81,14 +109,25 @@ test("unbound devices are persisted, claimed atomically and retained on removal"
     try {
         await manager.initDatabase(database);
         assert.equal(migrations, 1);
+        assert.equal(idLength, 8);
+        assert.equal(records.has("abcdef0123456789"), false);
         await manager.initDatabase(database);
         assert.equal(migrations, 1);
 
         manager.onConnection(socket as unknown as Socket);
+        const assigned = once(socket, "write");
         socket.emit("data", Buffer.from("i,unknown#"));
-        assert.match(socket.messages[0], /^i,[0-9a-f]{16}#$/);
+        socket.emit("data", Buffer.from("i,unknown#"));
+        await assigned;
+        assert.equal(collisions, 0);
+        assert.equal(socket.messages.length, 1);
+        assert.match(socket.messages[0], /^i,[0-9]{8}#$/);
         const id = socket.messages[0].slice(2, -1);
-        assert.equal(await manager.findRecord(id), undefined);
+        socket.emit("data", Buffer.from("i,unknown#"));
+        assert.equal(socket.messages[1], socket.messages[0]);
+        assert.deepEqual(await manager.findRecord(id), {
+            deviceId: id, ownerId: null, name: "", location: "",
+        });
         const online = once(manager, "online");
         socket.emit("data", Buffer.from(`i,${id}#`));
         await online;
@@ -119,10 +158,13 @@ test("unbound devices are persisted, claimed atomically and retained on removal"
         const reconnect = new FakeSocket();
         manager.onConnection(reconnect as unknown as Socket);
         const reconnected = once(manager, "online");
-        reconnect.emit("data", Buffer.from(`i,${id.toUpperCase()}#`));
+        reconnect.emit("data", Buffer.from(`i,${id}#`));
         await reconnected;
         assert.deepEqual(await manager.findRecord(id), other);
         reconnect.destroy();
+
+        collisions = 100;
+        await assert.rejects(manager.allocateDeviceId(), /after 100 attempts/);
 
         const invalid = new FakeSocket();
         manager.onConnection(invalid as unknown as Socket);
@@ -133,10 +175,17 @@ test("unbound devices are persisted, claimed atomically and retained on removal"
         const failed = new FakeSocket();
         manager.onConnection(failed as unknown as Socket);
         const closed = once(failed, "close");
-        failed.emit("data", Buffer.from("i,1234567890abcdef#"));
+        failed.emit("data", Buffer.from("i,12345678#"));
         await closed;
         assert.equal(failed.destroyed, true);
-        assert.equal(manager.getDevice("1234567890abcdef"), undefined);
+        assert.equal(manager.getDevice("12345678"), undefined);
+
+        const allocationFailed = new FakeSocket();
+        manager.onConnection(allocationFailed as unknown as Socket);
+        const allocationClosed = once(allocationFailed, "close");
+        allocationFailed.emit("data", Buffer.from("i,unknown#"));
+        await allocationClosed;
+        assert.equal(allocationFailed.destroyed, true);
     } finally {
         socket.destroy();
         manager.releaseDatabase(database);

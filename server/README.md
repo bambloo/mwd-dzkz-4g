@@ -15,7 +15,9 @@ node --experimental-strip-types server/main.ts
 
 The MariaDB database must exist before startup; `MARIADB_DATABASE` defaults to `mwd_dzkz`. Set `TLS_CERT` and `TLS_KEY` independently to the certificate chain and private key file paths. An unset or empty variable falls back to the corresponding bundled development file; custom files must form a matching pair. Android clients connect to `tls://host:19981`; the certificate must be trusted by the device and match the configured hostname or IP address. These settings do not affect device port `19980`.
 
-Devices are saved when they connect and confirm their ID, even before binding. Unbinding retains the device record but clears its owner, name and location; unbound devices do not appear in users' device lists. On startup, an existing `devices.ownerId` column is migrated to allow `NULL`, so the database account needs permission to alter the table when upgrading.
+Device IDs are exactly eight decimal digits, including leading zeroes. A new ID is reserved in the database before it is sent to the device; unbound devices are also saved. Unbinding retains the device record but clears its owner, name and location; unbound devices do not appear in users' device lists.
+
+**Upgrade:** existing device records whose IDs are not eight digits are deleted, including their bindings. Devices using old firmware must be updated and registered and bound again. On startup the server migrates the device ID column to eight characters and allows a `NULL` owner, so the database account needs permission to alter the table.
 
 The bundled `development-cert.pem` and `development-key.pem` are shared, self-signed development credentials. **Never use them in production or with real credentials:** anyone with the repository can impersonate the server. The VS Code launch configurations use these files by default. Android debug builds trust their public certificate as well as the existing local debug certificate; release builds trust only system certificate authorities. For production, configure a trusted certificate and a private key kept outside the repository. Never include a private key in the Android app.
 

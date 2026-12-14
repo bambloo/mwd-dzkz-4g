@@ -1,5 +1,5 @@
 import { Socket } from "net";
-import { randomBytes } from "crypto";
+import { randomInt } from "crypto";
 import { EventEmitter } from "events";
 import type { Pool } from "mariadb";
 
@@ -19,6 +19,7 @@ export class Device {
     private input: Buffer = Buffer.alloc(0);
     private command: string = "";
     private heartbeatTimer?: ReturnType<typeof setTimeout>;
+    private allocatingId = false;
     public status?: {
         running: boolean;
         voltage: number;
@@ -76,10 +77,32 @@ export class Device {
 
     i(id: string) {
         if (id == "unknown") {
-            this.device_info.id = randomBytes(8).toString("hex");
-            this.socket?.write(`i,${this.device_info.id}#`);
-        } else if (typeof id === "string" && /^[0-9a-f]{16}$/i.test(id)) {
-            this.device_info.id = id.toLowerCase();
+            if (/^[0-9]{8}$/.test(this.device_info.id)) {
+                this.socket?.write(`i,${this.device_info.id}#`);
+            } else if (!this.allocatingId) {
+                this.allocatingId = true;
+                void DeviceManager.instance.allocateDeviceId()
+                    .then((newId) => {
+                        if (this.socket && !this.socket.destroyed && this.socket.writable) {
+                            this.device_info.id = newId;
+                            this.socket.write(`i,${newId}#`);
+                        }
+                    })
+                    .catch((error) => {
+                        console.error("Device ID allocation failed:", error);
+                        this.socket?.destroy();
+                    })
+                    .finally(() => {
+                        this.allocatingId = false;
+                    });
+            }
+        } else if (typeof id === "string" && /^[0-9]{8}$/.test(id)) {
+            if (this.device_info.id !== "unknown" && this.device_info.id !== id) {
+                console.error("Device reported a different ID:", id);
+                this.socket?.destroy();
+                return;
+            }
+            this.device_info.id = id;
             DeviceManager.instance.registerDevice(this);
         } else {
             console.error("Invalid device ID:", id);
@@ -186,7 +209,7 @@ export class DeviceManager extends EventEmitter {
         return Promise.resolve()
             .then(() =>
                 database.query(`CREATE TABLE IF NOT EXISTS devices (
-          deviceId CHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+          deviceId CHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
           ownerId CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,
           name VARCHAR(64) NOT NULL,
           location VARCHAR(128) NOT NULL,
@@ -209,6 +232,26 @@ export class DeviceManager extends EventEmitter {
                     );
                 if (columns[0].isNullable !== "YES")
                     throw new Error("Unexpected devices.ownerId nullability");
+            })
+            .then(() =>
+                database.query(
+                    `SELECT CHARACTER_MAXIMUM_LENGTH AS maxLength FROM information_schema.COLUMNS
+                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'devices' AND COLUMN_NAME = 'deviceId'`,
+                ),
+            )
+            .then(async (columns: { maxLength: number }[]) => {
+                const maxLength = Number(columns[0]?.maxLength);
+                if (columns.length !== 1 || !Number.isInteger(maxLength) || maxLength < 8)
+                    throw new Error("Unexpected devices.deviceId schema");
+                if (maxLength > 8) {
+                    const result = await database.query(
+                        "DELETE FROM devices WHERE deviceId NOT REGEXP '^[0-9]{8}$'",
+                    );
+                    console.log(`Removed ${result.affectedRows} legacy device records`);
+                    await database.query(
+                        "ALTER TABLE devices MODIFY deviceId CHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL",
+                    );
+                }
             })
             .then(() => {
                 this.database = database;
@@ -268,6 +311,25 @@ export class DeviceManager extends EventEmitter {
                 ),
             )
             .then(() => undefined);
+    }
+
+    async allocateDeviceId(): Promise<string> {
+        for (let attempt = 0; attempt < 100; attempt++) {
+            const id = randomInt(100_000_000).toString().padStart(8, "0");
+            try {
+                await this.getDatabase().query(
+                    "INSERT INTO devices (deviceId, ownerId, name, location) VALUES (?, NULL, '', '')",
+                    [id],
+                );
+                return id;
+            } catch (error) {
+                if (
+                    typeof error !== "object" || error === null ||
+                    !("code" in error) || error.code !== "ER_DUP_ENTRY"
+                ) throw error;
+            }
+        }
+        throw new Error("Unable to allocate a unique device ID after 100 attempts");
     }
 
     addRecord(record: DeviceRecord & { ownerId: string }): Promise<boolean> {

@@ -2,10 +2,13 @@
 #include "eeprom.h"
 #include <string.h>
 
+#define PARAM_GSM_ID_VERSION 0xA7
+
 typedef struct {
 	uint32_t addr;
 	uint8_t curr;
 	char gsm_id[PARAM_GSM_ID_LENGTH + 1];
+	uint8_t gsm_id_version;
 } param_t;
 
 static param_t global_param;
@@ -18,8 +21,20 @@ static void param_save() {
 }
 
 void param_load() {
+	uint8_t i;
 	eeprom_read((char*)&global_param, 0, sizeof(global_param));
+	if (global_param.gsm_id_version != PARAM_GSM_ID_VERSION) {
+		global_param.gsm_id[0] = (char)-1;
+	} else {
+		for (i = 0; i < PARAM_GSM_ID_LENGTH; i++) {
+			if (global_param.gsm_id[i] < '0' || global_param.gsm_id[i] > '9') {
+				global_param.gsm_id[0] = (char)-1;
+				break;
+			}
+		}
+	}
 	global_param.gsm_id[PARAM_GSM_ID_LENGTH] = 0;
+	global_param.gsm_id_version = PARAM_GSM_ID_VERSION;
 	global_param.curr = 1;
 }
 
