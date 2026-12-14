@@ -1,6 +1,5 @@
 #include "display.h"
 #include "detect.h"
-#include "gsm.h"
 #include "ledseg.h"
 #include "param.h"
 #include "task.h"
@@ -17,7 +16,6 @@ void display_refresh() {
   }
   if (global_error) {
     ledseg_set_err(global_error - 1);
-    gsm_send_status(0, curr, volt, 0);
   } else {
     if (current_dis_val < 1) {
       curr = detect_get_value(current_dis_val);

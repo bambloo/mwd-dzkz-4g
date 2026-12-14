@@ -44,6 +44,6 @@ void kernel_entry(void) {
 		uart_check(&global_uart);
 		
 		remote_check();
-		mode_tick();
+//		mode_tick();
   }
 }

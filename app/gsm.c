@@ -5,6 +5,10 @@
 #include "task.h"
 #include "uart.h"
 #include "eeprom.h"
+#include "detect.h"
+#include "param.h"
+#include "relay.h"
+#include "timed-relay.h"
 
 #define GSM_AT_COMMAND_MAX 62
 #define AT_MATCH_CME 0x01
@@ -39,6 +43,7 @@ static int8_t s_cursor = 0;
 
 static void gsm_do_connect();
 static void gsm_send_data(const char *buff, uint16_t length);
+void test_timeout(void *param);
 
 uint8_t connected = 0;
 
@@ -59,6 +64,7 @@ uint8_t at_send_buff_works = 0;
 
 
 static void* gsm_heartbeat_timeout = NULL;
+static void* gsm_status_interval = NULL;
 
 static void gsm_timed_reconnect(void* user_data) {
 	gsm_do_connect();
@@ -116,7 +122,7 @@ static void at_complete(gsm_at_result_t result)
 	}
 }
 
-uint8_t str_buf[32];
+uint8_t str_buf[48];
 uint8_t rtcp_rem = 0;
 uint8_t *rtcp_buf = 0;
 
@@ -250,6 +256,7 @@ gsm_at_start_result_t gsm_at_send_len(const char *command, short len,
 	
 	at_send_buff[at_send_buff_index].user_data = user_data;
 	at_send_buff[at_send_buff_index].callback = callback;
+	at_send_buff[at_send_buff_index].timeout = task_add(1000, 0, (task_routine_t)test_timeout, (void*)at_send_buff_index);
 
 	if (at_send_buff_works) {
 		at_send_buff[at_send_buff_index].stt = GSM_SBUF_FILL;
@@ -302,20 +309,20 @@ gsm_at_start_result_t gsm_at_send(const char *command, short timeout_ms,
   return GSM_AT_STARTED;
 }
 
-static void gsm_at_connected_callback(const gsm_at_response_t *response) {
+static void gsm_at_closed_callback(const gsm_at_response_t *response) {
 	if (response->result == GSM_AT_ERROR) {
 		
 	}
 	gsm_at_send("AT+MIPOPEN=0,\"TCP\",\"47.107.28.40\",19980", 900, 0, 0);
 }
 
-static void gsm_at_cpin_callback(const gsm_at_response_t *response)
-{
-	gsm_at_send("AT+CSQ", 900, gsm_at_connected_callback, 0);
-}
+//static void gsm_at_cpin_callback(const gsm_at_response_t *response)
+//{
+//	gsm_at_send("AT+CSQ", 900, gsm_at_connected_callback, 0);
+//}
 
 static void gsm_do_connect() {
-	gsm_at_send("AT+MIPCLOSE=0", 900, gsm_at_cpin_callback, 0);
+	gsm_at_send("AT+MIPCLOSE=0", 900, gsm_at_closed_callback, 0);
 }
 
 //static void gsm_at_mipcfg_callback(const gsm_at_response_t *response)
@@ -357,7 +364,14 @@ static void gsm_do_connect() {
 
 static char tcp_send_buff[128];
 static void gsm_send_data(const char *buff, uint16_t length) {
-	uint8_t len = sprintf(tcp_send_buff, "AT+MIPSEND=0,%u", length, buff);
+	uint8_t len;
+	uint8_t next = (at_send_buff_index + 1) & 0x07;
+	uint8_t after_next = (at_send_buff_index + 2) & 0x07;
+	if (at_send_buff[next].stt != GSM_SBUF_IDLE ||
+	    at_send_buff[after_next].stt != GSM_SBUF_IDLE) {
+		return;
+	}
+	len = sprintf(tcp_send_buff, "AT+MIPSEND=0,%u", length);
 	gsm_at_send(tcp_send_buff, 900, 0, 0);
 	gsm_at_send_len(buff, length, 0, 0); 
 }
@@ -370,12 +384,24 @@ void gsm_init(void)
 	gsm_do_connect();	
 }
 
-uint16_t tid = 0;
-void gsm_send_status(uint16_t status, uint16_t vol, uint16_t cur, uint16_t cd) {
+void gsm_send_status(uint16_t status, int32_t vol_variance, int32_t cur_variance, uint8_t error, uint16_t remaining_seconds) {
 	uint8_t len;
 	if (!connected) {
 		return;
 	}
-	len = sprintf(str_buf, "s,%d,%d,%d,%d#", status, vol, cur, tid++);
+	len = sprintf(str_buf, "s,%u,%ld,%ld,%u,%u#", status, vol_variance, cur_variance, (unsigned int)error, remaining_seconds);
 	gsm_send_data(str_buf, len);
+}
+
+static void gsm_report_status(void *param) {
+	if (connected) {
+		gsm_send_status(relay_closed(), detect_get_variance(1), detect_get_variance(0), global_error, timed_relay_remaining_seconds());
+	}
+	UNUSED(param);
+}
+
+void gsm_start_status_reporting(void) {
+	if (!gsm_status_interval) {
+		gsm_status_interval = task_add(1000, 1000, gsm_report_status, NULL);
+	}
 }

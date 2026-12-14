@@ -3,6 +3,7 @@
 #include "ledseg.h"
 #include "detect.h"
 #include "display.h"
+#include "gsm.h"
 #include "gpio.h"
 #include "timed-relay.h"
 
@@ -44,6 +45,7 @@ int val = 0;
 
 void timer_callback(void* param) {
 	detect_init();
+	gsm_start_status_reporting();
 	ledseg_all_off(); 
 	mode_switch(MODE_MAIN, 0);
 	UNUSED(param);

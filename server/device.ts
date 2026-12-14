@@ -63,8 +63,11 @@ class Device {
         this.resetHeartbeatTimeout();
     }
 
-    s(status: number, vol: number, cur: number, cd: number) {
-        console.log(`status: ${status}, vol: ${vol}, cur: ${cur}, cd: ${cd}`);
+    s(status: string, volVariance: string, curVariance: string, error: string, remainingSeconds: string) {
+        this.resetHeartbeatTimeout();
+        const vol = Math.floor(Math.floor(Math.sqrt(Number(volVariance) * 100)) * 1554 / 20470);
+        const cur = Math.floor(Math.floor(Math.sqrt(Number(curVariance) * 100)) * 400 / 2047);
+        console.log(`status: ${status}, vol: ${vol}, cur: ${cur}, error: ${error}, remainingSeconds: ${remainingSeconds}`);
     }
 
     private resetHeartbeatTimeout() {

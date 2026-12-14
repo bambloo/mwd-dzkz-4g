@@ -105,6 +105,10 @@ uint16_t detect_get_value(uint8_t channel) {
   return (uint32_t)sqrt(stats[channel].rms2 * 100) * stats[channel].c1 / stats[channel].c2;
 }
 
+int32_t detect_get_variance(uint8_t channel) {
+  return stats[channel].rms2;
+}
+
 static void detector(void *param) {
   static int16_t va, vb;
   static uint8_t error = 0, status, warn = 0;
@@ -134,32 +138,6 @@ static void detector(void *param) {
       error |= 0x40;
     }
   }
-
-//  status = detect_add_stat(4, vb - vc);
-//  if (status) {
-//    if (status == 1) {
-//      error |= 0x08;
-//    } else if (status == 4) {
-//      error |= 0x10;
-//    } else if (status == 2) {
-//      error |= 0x20;
-//    } else if (status == 3) {
-//      error |= 0x40;
-//    }
-//  }
-
-//  status = detect_add_stat(5, vc - va);
-//  if (status) {
-//    if (status == 1) {
-//      error |= 0x08;
-//    } else if (status == 4) {
-//      error |= 0x10;
-//    } else if (status == 2) {
-//      error |= 0x20;
-//    } else if (status == 3) {
-//      error |= 0x40;
-//    }
-//  }
 #endif
   if (GZD) {
     return;

@@ -70,6 +70,7 @@ void gsm_init(void);
 gsm_at_start_result_t gsm_at_send(const char *command, short timeout_ms,
                                   gsm_at_callback_t callback, void *user_data);
 
-void gsm_send_status(uint16_t status, uint16_t vol, uint16_t cur, uint16_t cd);
+void gsm_start_status_reporting(void);
+void gsm_send_status(uint16_t status, int32_t vol_variance, int32_t cur_variance, uint8_t error, uint16_t remaining_seconds);
 
 #endif

@@ -98,3 +98,7 @@ void timed_relay_sub_time(int value) {
 uint8_t timed_relay_rem_time() {
 	return counter || counter_10sec;
 }
+
+uint16_t timed_relay_remaining_seconds(void) {
+	return (uint16_t)counter * 60U - (uint16_t)counter_10sec;
+}
