@@ -39,6 +39,10 @@
     <string name="timed_start">定时启动</string>
     <string name="online">在线</string>
     <string name="offline">离线</string>
+    <string name="error_normal">正常</string>
+    <string name="error_overvoltage">过压</string>
+    <string name="error_undervoltage">欠压</string>
+    <string name="error_unknown">错误码 %1$d</string>
     <string name="waiting_status">等待设备状态</string>
     <string name="voltage">电压</string>
     <string name="current">电流</string>
@@ -52,7 +56,6 @@
     <string name="running">运行中</string>
     <string name="stopped">已停止</string>
     <string name="device_name_status">%1$s  ·  %2$s</string>
-    <string name="device_state_error">%1$s   错误码 %2$d</string>
     <string name="invalid_server_port">请输入包含端口的 TLS 服务器地址</string>
     <string name="invalid_server">请输入有效的服务器地址</string>
     <string name="invalid_device_name">请填写有效的设备 ID 和名称</string>

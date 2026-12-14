@@ -39,6 +39,10 @@
     <string name="timed_start">Timed start</string>
     <string name="online">Online</string>
     <string name="offline">Offline</string>
+    <string name="error_normal">Normal</string>
+    <string name="error_overvoltage">Overvoltage</string>
+    <string name="error_undervoltage">Undervoltage</string>
+    <string name="error_unknown">Error %1$d</string>
     <string name="waiting_status">Waiting for device status</string>
     <string name="voltage">Voltage</string>
     <string name="current">Current</string>
@@ -53,7 +57,6 @@
     <string name="running">Running</string>
     <string name="stopped">Stopped</string>
     <string name="device_name_status">%1$s  ·  %2$s</string>
-    <string name="device_state_error">%1$s   Error %2$d</string>
     <string name="invalid_server_port">Enter a TLS server address with a port</string>
     <string name="invalid_server">Enter a valid server address</string>
     <string name="invalid_device_name">Enter a valid device ID and name</string>

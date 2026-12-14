@@ -218,6 +218,19 @@ public class HomeFragment extends Fragment {
             item.deviceName.setText(device.optString("name"));
             item.deviceOnline.setText(online ? R.string.online : R.string.offline);
             item.deviceOnline.setTextColor(getResources().getColor(online ? R.color.accent : R.color.warning, null));
+            Object errorValue = status == null ? null : status.opt("error");
+            item.deviceError.setVisibility(errorValue instanceof Number ? View.VISIBLE : View.GONE);
+            if (errorValue instanceof Number) {
+                int error = ((Number) errorValue).intValue();
+                switch (error) {
+                    case 0: item.deviceError.setText(R.string.error_normal); break;
+                    case 1: item.deviceError.setText(R.string.current); break;
+                    case 5: item.deviceError.setText(R.string.error_overvoltage); break;
+                    case 6: item.deviceError.setText(R.string.error_undervoltage); break;
+                    default: item.deviceError.setText(getString(R.string.error_unknown, error)); break;
+                }
+                item.deviceError.setTextColor(getResources().getColor(error == 0 ? R.color.success : R.color.error, null));
+            }
             item.deviceIdentity.setText(id + (device.optString("location").isEmpty() ? "" : "  |  " + device.optString("location")));
             String unavailable = getString(R.string.metric_unavailable);
             item.voltageValue.setText(status == null ? unavailable :
@@ -232,8 +245,7 @@ public class HomeFragment extends Fragment {
             item.waitingStatus.setVisibility(status == null ? View.VISIBLE : View.GONE);
             item.deviceStatus.setVisibility(status == null ? View.GONE : View.VISIBLE);
             if (status != null) {
-                item.deviceStatus.setText(getString(R.string.device_state_error,
-                    getString(status.optBoolean("running") ? R.string.running : R.string.stopped), status.optInt("error")));
+                item.deviceStatus.setText(status.optBoolean("running") ? R.string.running : R.string.stopped);
             }
             boolean expanded = expandedDevices.contains(id);
             item.deviceDetails.setVisibility(expanded ? View.VISIBLE : View.GONE);

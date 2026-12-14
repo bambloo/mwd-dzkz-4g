@@ -8,4 +8,6 @@
     <color name="accent_soft">#E0F1EC</color>
     <color name="outline">#CFDEDA</color>
     <color name="warning">#A55332</color>
+    <color name="success">#19734D</color>
+    <color name="error">#C62828</color>
 </resources>
