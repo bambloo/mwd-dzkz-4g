@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.mwd.android.dzkz'
+    compileSdk 36
+
+    buildFeatures {
+        viewBinding true
+    }
+
+    defaultConfig {
+        applicationId 'com.mwd.android.dzkz'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+    dependenciesInfo {
+        includeInApk false
+        includeInBundle false
+    }
+    buildToolsVersion '36.0.0'
+    ndkVersion '27.0.12077973'
+}

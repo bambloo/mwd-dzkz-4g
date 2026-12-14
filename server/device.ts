@@ -1,5 +1,6 @@
 import { Socket } from "net";
 import { randomBytes } from "crypto";
+import { EventEmitter } from "events";
 
 interface DeviceInfo {
     id: string;
@@ -10,6 +11,7 @@ export class Device {
     private input: Buffer = Buffer.alloc(0);
     private command: string = "";
     private heartbeatTimer?: ReturnType<typeof setTimeout>;
+    public status?: { running: boolean; voltage: number; current: number; error: number; remainingSeconds: number };
 
     public device_info: DeviceInfo = {
         id: "unknown",
@@ -76,6 +78,8 @@ export class Device {
         this.resetHeartbeatTimeout();
         const vol = Math.floor(Math.floor(Math.sqrt(Number(volVariance) * 100)) * 1554 / 20470);
         const cur = Math.floor(Math.floor(Math.sqrt(Number(curVariance) * 100)) * 400 / 2047);
+        this.status = { running: status === "1", voltage: vol, current: cur, error: Number(error), remainingSeconds: Number(remainingSeconds) };
+        DeviceManager.instance.emit("status", this);
         console.log(`status: ${status}, vol: ${vol}, cur: ${cur}, error: ${error}, remainingSeconds: ${remainingSeconds}`);
     }
 
@@ -120,7 +124,7 @@ export class Device {
     }
 }
 
-export class DeviceManager {
+export class DeviceManager extends EventEmitter {
     private device_map: Map<string, Device> = new Map();
     private unregistered_devices: Set<Device> = new Set();
     public static instance = new DeviceManager();
@@ -134,10 +138,11 @@ export class DeviceManager {
         this.unregistered_devices.delete(device);
         if (this.device_map.get(device.device_info.id) === device) {
             this.device_map.delete(device.device_info.id);
+            this.emit("offline", device);
         }
     }
 
-    private constructor() {}
+    private constructor() { super(); }
 
     getDevice(id: string): Device | undefined {
         return this.device_map.get(id);
@@ -153,5 +158,6 @@ export class DeviceManager {
         } else {
             this.device_map.set(device.device_info.id, device);
         }
+        this.emit("online", device);
     }
 }

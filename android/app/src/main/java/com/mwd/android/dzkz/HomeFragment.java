@@ -1,0 +1,264 @@
+package com.mwd.android.dzkz;
+
+import android.app.Fragment;
+import android.app.AlertDialog;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+
+import com.mwd.android.dzkz.databinding.ActivityDevicesBinding;
+import com.mwd.android.dzkz.databinding.DialogDeviceBinding;
+import com.mwd.android.dzkz.databinding.DialogTimedStartBinding;
+import com.mwd.android.dzkz.databinding.ItemDeviceBinding;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public class HomeFragment extends Fragment {
+    private ActivityDevicesBinding binding;
+    private final Map<String, JSONObject> devices = new LinkedHashMap<>();
+    private final List<String> deviceIds = new ArrayList<>();
+    private final Map<String, Integer> devicePositions = new HashMap<>();
+    private DeviceAdapter deviceAdapter;
+    private Api api;
+    private boolean foreground;
+    private boolean connected;
+
+    @Override public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle state) {
+        binding = ActivityDevicesBinding.inflate(inflater, container, false);
+        MainActivity activity = (MainActivity) getActivity();
+        api = activity.getApi();
+        activity.setupLanguageSelector(binding.languageSelector);
+        binding.logout.setOnClickListener(view -> activity.logout());
+        binding.addDevice.setOnClickListener(view -> editDevice(null));
+        binding.refresh.setOnClickListener(view -> refresh());
+        deviceAdapter = new DeviceAdapter();
+        binding.deviceList.setAdapter(deviceAdapter);
+        updateConnection();
+        renderDevices();
+        startListener();
+        return binding.getRoot();
+    }
+
+    @Override public void onStart() {
+        super.onStart();
+        foreground = true;
+        if (deviceAdapter != null) deviceAdapter.notifyDataSetChanged();
+        refresh();
+    }
+
+    @Override public void onStop() {
+        foreground = false;
+        super.onStop();
+    }
+
+    @Override public void onDestroyView() {
+        MainActivity activity = (MainActivity) getActivity();
+        if (activity != null && activity.getApi() == api && api != null) api.stopListening();
+        binding = null;
+        deviceAdapter = null;
+        super.onDestroyView();
+    }
+
+    private boolean active(MainActivity activity, Api current) {
+        return binding != null && getActivity() == activity && activity.getApi() == current;
+    }
+
+    private void refresh() {
+        MainActivity activity = (MainActivity) getActivity();
+        Api current = api;
+        if (activity == null || current == null) return;
+        activity.execute(() -> current.request("deviceList", null), result -> {
+            if (!active(activity, current)) return;
+            JSONArray list = new JSONArray(result);
+            devices.clear();
+            for (int index = 0; index < list.length(); index++) {
+                JSONObject device = list.getJSONObject(index);
+                devices.put(device.getString("deviceId"), device);
+            }
+            renderDevices();
+        });
+    }
+
+    private void startListener() {
+        MainActivity activity = (MainActivity) getActivity();
+        Api current = api;
+        if (activity == null || current == null) return;
+        current.listen(new Api.Listener() {
+            @Override public void onDevice(JSONObject device) {
+                activity.runOnUiThread(() -> {
+                    if (!active(activity, current)) return;
+                    String id = device.optString("deviceId");
+                    if (devices.containsKey(id)) {
+                        devices.put(id, device);
+                        if (foreground) updateVisibleDevice(id, device);
+                    }
+                });
+            }
+            @Override public void onConnection(boolean value) {
+                activity.runOnUiThread(() -> {
+                    if (!active(activity, current)) return;
+                    connected = value;
+                    updateConnection();
+                    if (connected && foreground) refresh();
+                });
+            }
+            @Override public void onSessionExpired() {
+                activity.runOnUiThread(() -> {
+                    if (!active(activity, current)) return;
+                    activity.sessionExpired();
+                });
+            }
+        });
+    }
+
+    private void updateConnection() {
+        if (binding == null) return;
+        binding.connectionLabel.setText(connected ? R.string.connected : R.string.reconnecting);
+        binding.connectionLabel.setTextColor(connected ? Color.rgb(25, 115, 77) : Color.rgb(170, 80, 30));
+    }
+
+    private void renderDevices() {
+        if (binding == null || api == null) return;
+        deviceIds.clear();
+        devicePositions.clear();
+        for (String id : devices.keySet()) {
+            devicePositions.put(id, deviceIds.size());
+            deviceIds.add(id);
+        }
+        binding.emptyDevices.setVisibility(devices.isEmpty() ? View.VISIBLE : View.GONE);
+        deviceAdapter.notifyDataSetChanged();
+    }
+
+    private void updateVisibleDevice(String id, JSONObject device) {
+        if (binding == null) return;
+        Integer position = devicePositions.get(id);
+        if (position == null) return;
+        View row = binding.deviceList.getChildAt(position - binding.deviceList.getFirstVisiblePosition());
+        if (row != null && id.equals(row.getTag(R.id.device_name))) {
+            bindDevice((ItemDeviceBinding) row.getTag(), device);
+        }
+    }
+
+    private final class DeviceAdapter extends BaseAdapter {
+        @Override public int getCount() { return deviceIds.size(); }
+        @Override public JSONObject getItem(int position) { return devices.get(deviceIds.get(position)); }
+        @Override public long getItemId(int position) { return position; }
+
+        @Override public View getView(int position, View recycled, ViewGroup parent) {
+            ItemDeviceBinding item;
+            if (recycled == null) {
+                item = ItemDeviceBinding.inflate(getLayoutInflater(), parent, false);
+                recycled = item.getRoot();
+                recycled.setTag(item);
+            } else {
+                item = (ItemDeviceBinding) recycled.getTag();
+            }
+            bindDevice(item, getItem(position));
+            return recycled;
+        }
+    }
+
+    private void bindDevice(ItemDeviceBinding item, JSONObject device) {
+            String id = device.optString("deviceId");
+            item.getRoot().setTag(R.id.device_name, id);
+            boolean online = device.optBoolean("online");
+            JSONObject status = device.optJSONObject("status");
+            item.deviceName.setText(device.optString("name"));
+            item.deviceOnline.setText(online ? R.string.online : R.string.offline);
+            item.deviceOnline.setTextColor(getResources().getColor(online ? R.color.accent : R.color.warning, null));
+            item.deviceIdentity.setText(id + (device.optString("location").isEmpty() ? "" : "  |  " + device.optString("location")));
+            String detail = status == null ? getString(R.string.waiting_status) :
+                getString(R.string.device_detail, getString(status.optBoolean("running") ? R.string.running : R.string.stopped),
+                    status.optInt("voltage"), status.optInt("current"), status.optInt("error"), status.optInt("remainingSeconds"));
+            item.deviceStatus.setText(detail);
+            item.start.setOnClickListener(view -> control(id, "start", 0));
+            item.timed.setOnClickListener(view -> timedStart(id));
+            item.stop.setOnClickListener(view -> control(id, "stop", 0));
+            item.start.setEnabled(online); item.timed.setEnabled(online); item.stop.setEnabled(online);
+            item.start.setAlpha(online ? 1f : 0.4f);
+            item.timed.setAlpha(online ? 1f : 0.4f);
+            item.stop.setAlpha(online ? 1f : 0.4f);
+            item.edit.setOnClickListener(view -> editDevice(device));
+            item.remove.setOnClickListener(view -> new AlertDialog.Builder(getActivity()).setTitle(R.string.remove_confirm)
+                .setMessage(device.optString("name")).setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.remove, (dialog, which) -> removeDevice(id)).show());
+    }
+
+    private void editDevice(JSONObject device) {
+        MainActivity activity = (MainActivity) getActivity();
+        if (activity == null) return;
+        boolean adding = device == null;
+        DialogDeviceBinding fields = DialogDeviceBinding.inflate(getLayoutInflater());
+        if (!adding) {
+            fields.deviceId.setText(device.optString("deviceId"));
+            fields.deviceNameInput.setText(device.optString("name"));
+            fields.deviceLocation.setText(device.optString("location"));
+            fields.deviceId.setVisibility(View.GONE);
+            fields.deviceCode.setVisibility(View.GONE);
+        }
+        AlertDialog dialog = new AlertDialog.Builder(activity).setTitle(adding ? R.string.add_device : R.string.edit_device)
+            .setView(fields.getRoot()).setNegativeButton(R.string.cancel, null).setPositiveButton(R.string.save, null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String deviceId = fields.deviceId.getText().toString().trim();
+            String label = fields.deviceNameInput.getText().toString().trim();
+            if (label.isEmpty() || (adding && !deviceId.matches("[0-9a-fA-F]{16}"))) {
+                activity.message(getString(R.string.invalid_device_name)); return;
+            }
+            try {
+                JSONObject body = new JSONObject().put("deviceId", deviceId).put("name", label).put("location", fields.deviceLocation.getText().toString().trim());
+                if (adding) body.put("code", fields.deviceCode.getText().toString());
+                Api current = api;
+                activity.execute(() -> current.request(adding ? "deviceAdd" : "deviceUpdate", body), result -> {
+                    if (!active(activity, current)) return;
+                    dialog.dismiss(); refresh();
+                });
+            } catch (Exception error) { activity.message(getString(R.string.invalid_device)); }
+        }));
+        dialog.show();
+    }
+
+    private void timedStart(String id) {
+        MainActivity activity = (MainActivity) getActivity();
+        if (activity == null) return;
+        DialogTimedStartBinding fields = DialogTimedStartBinding.inflate(getLayoutInflater());
+        new AlertDialog.Builder(activity).setTitle(R.string.timed_start).setView(fields.getRoot()).setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.start, (dialog, which) -> {
+                try {
+                    int value = Integer.parseInt(fields.getRoot().getText().toString());
+                    if (value < 1 || value > 999) throw new NumberFormatException();
+                    control(id, "start", value);
+                } catch (NumberFormatException error) { activity.message(getString(R.string.invalid_minutes)); }
+            }).show();
+    }
+
+    private void control(String id, String action, int minutes) {
+        MainActivity activity = (MainActivity) getActivity();
+        if (activity == null) return;
+        try {
+            JSONObject body = new JSONObject().put("deviceId", id).put("action", action).put("minutes", minutes);
+            Api current = api;
+            activity.execute(() -> current.request("deviceControl", body), result -> {
+                if (active(activity, current)) activity.message(getString(R.string.command_sent));
+            });
+        } catch (Exception error) { activity.message(getString(R.string.invalid_command)); }
+    }
+
+    private void removeDevice(String id) {
+        MainActivity activity = (MainActivity) getActivity();
+        if (activity == null) return;
+        Api current = api;
+        activity.execute(() -> current.request("deviceRemove", new JSONObject().put("deviceId", id)), result -> {
+            if (active(activity, current)) refresh();
+        });
+    }
+}

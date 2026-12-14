@@ -1,9 +1,12 @@
 import { createServer } from "net";
 import { createInterface } from "readline";
 import { DeviceManager } from "./device.ts";
+import { startMobileServer } from "./mobile.ts";
 
 const host = "0.0.0.0";
 const port = 19980;
+
+startMobileServer().catch((error) => console.error("Mobile API startup failed:", error));
 
 const server = createServer((socket) => {
   DeviceManager.instance.onConnection(socket);

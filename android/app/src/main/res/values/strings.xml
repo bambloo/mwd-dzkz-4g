@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Device Control</string>
+    <string name="login_title">Sign in</string>
+    <string name="server_hint">Server address, e.g. tls://host:19981</string>
+    <string name="server_label">Server</string>
+    <string name="server_settings">Server settings</string>
+    <string name="reset_server">Use default server</string>
+    <string name="username">Username</string>
+    <string name="password_hint">Password (at least 8 characters)</string>
+    <string name="login">Sign in</string>
+    <string name="register">Register</string>
+    <string name="language">Language</string>
+    <string name="my_devices">My devices</string>
+    <string name="logout">Sign out</string>
+    <string name="connecting">Connecting</string>
+    <string name="connected">Connected</string>
+    <string name="reconnecting">Disconnected, reconnecting</string>
+    <string name="add_device">Add device</string>
+    <string name="edit_device">Edit device</string>
+    <string name="refresh">Refresh</string>
+    <string name="no_devices">No devices</string>
+    <string name="start">Start</string>
+    <string name="timed">Timer</string>
+    <string name="stop">Stop</string>
+    <string name="edit">Edit</string>
+    <string name="remove">Unbind</string>
+    <string name="remove_confirm">Unbind device?</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="device_id_hint">Device ID (16 hexadecimal characters)</string>
+    <string name="device_name_hint">Device name</string>
+    <string name="location_hint">Location (optional)</string>
+    <string name="device_code_hint">Device binding code</string>
+    <string name="minutes_hint">Minutes (1–999)</string>
+    <string name="timed_start">Timed start</string>
+    <string name="online">Online</string>
+    <string name="offline">Offline</string>
+    <string name="waiting_status">Waiting for device status</string>
+    <string name="running">Running</string>
+    <string name="stopped">Stopped</string>
+    <string name="device_name_status">%1$s  ·  %2$s</string>
+    <string name="device_detail">%1$s   Voltage %2$d   Current %3$d\nError %4$d   Remaining %5$d s</string>
+    <string name="invalid_server_port">Enter a TLS server address with a port</string>
+    <string name="invalid_server">Enter a valid server address</string>
+    <string name="invalid_device_name">Enter a valid device ID and name</string>
+    <string name="invalid_device">Invalid device information</string>
+    <string name="invalid_minutes">Enter 1 to 999 minutes</string>
+    <string name="command_sent">Command sent; waiting for device status</string>
+    <string name="invalid_command">Invalid command</string>
+    <string name="session_expired">Session expired; sign in again</string>
+    <string name="network_error">Network request failed</string>
+    <string name="tls_error">TLS verification failed. Check the server certificate and address.</string>
+    <string name="connection_lost">Connection lost</string>
+    <string name="request_timeout">Request timed out</string>
+    <string name="invalid_credentials">Invalid username or password</string>
+    <string name="username_exists">Username already exists</string>
+    <string name="login_required">Sign in required</string>
+    <string name="invalid_binding_code">Invalid binding code</string>
+    <string name="device_bound">Device already bound</string>
+    <string name="invalid_device_id">Invalid device ID</string>
+    <string name="device_not_found">Device not found</string>
+    <string name="device_offline">Device is offline</string>
+    <string name="already_subscribed">Already subscribed</string>
+    <string-array name="language_options">
+        <item>System default</item>
+        <item>简体中文</item>
+        <item>English</item>
+    </string-array>
+</resources>

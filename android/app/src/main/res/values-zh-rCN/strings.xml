@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">设备控制</string>
+    <string name="login_title">登录账号</string>
+    <string name="server_hint">服务器地址，例如 tls://host:19981</string>
+    <string name="server_label">服务器</string>
+    <string name="server_settings">服务器设置</string>
+    <string name="reset_server">恢复默认服务器</string>
+    <string name="username">用户名</string>
+    <string name="password_hint">密码（至少 8 位）</string>
+    <string name="login">登录</string>
+    <string name="register">注册</string>
+    <string name="language">语言</string>
+    <string name="my_devices">我的设备</string>
+    <string name="logout">退出</string>
+    <string name="connecting">正在连接</string>
+    <string name="connected">实时连接正常</string>
+    <string name="reconnecting">连接中断，正在重试</string>
+    <string name="add_device">添加设备</string>
+    <string name="edit_device">编辑设备</string>
+    <string name="refresh">刷新</string>
+    <string name="no_devices">暂无设备</string>
+    <string name="start">启动</string>
+    <string name="timed">定时</string>
+    <string name="stop">停止</string>
+    <string name="edit">编辑</string>
+    <string name="remove">解绑</string>
+    <string name="remove_confirm">解绑设备？</string>
+    <string name="cancel">取消</string>
+    <string name="save">保存</string>
+    <string name="device_id_hint">设备 ID（16 位十六进制）</string>
+    <string name="device_name_hint">设备名称</string>
+    <string name="location_hint">位置（可选）</string>
+    <string name="device_code_hint">设备绑定码</string>
+    <string name="minutes_hint">分钟（1–999）</string>
+    <string name="timed_start">定时启动</string>
+    <string name="online">在线</string>
+    <string name="offline">离线</string>
+    <string name="waiting_status">等待设备状态</string>
+    <string name="running">运行中</string>
+    <string name="stopped">已停止</string>
+    <string name="device_name_status">%1$s  ·  %2$s</string>
+    <string name="device_detail">%1$s   电压 %2$d   电流 %3$d\n错误码 %4$d   剩余 %5$d 秒</string>
+    <string name="invalid_server_port">请输入包含端口的 TLS 服务器地址</string>
+    <string name="invalid_server">请输入有效的服务器地址</string>
+    <string name="invalid_device_name">请填写有效的设备 ID 和名称</string>
+    <string name="invalid_device">设备信息无效</string>
+    <string name="invalid_minutes">请输入 1 到 999 分钟</string>
+    <string name="command_sent">命令已发送，等待设备状态更新</string>
+    <string name="invalid_command">命令无效</string>
+    <string name="session_expired">登录已过期，请重新登录</string>
+    <string name="network_error">网络请求失败</string>
+    <string name="tls_error">TLS 验证失败，请检查服务器证书和地址。</string>
+    <string name="connection_lost">连接已断开</string>
+    <string name="request_timeout">请求超时</string>
+    <string name="invalid_credentials">用户名或密码无效</string>
+    <string name="username_exists">用户名已存在</string>
+    <string name="login_required">请先登录</string>
+    <string name="invalid_binding_code">设备绑定码无效</string>
+    <string name="device_bound">设备已绑定</string>
+    <string name="invalid_device_id">设备 ID 无效</string>
+    <string name="device_not_found">未找到设备</string>
+    <string name="device_offline">设备离线</string>
+    <string name="already_subscribed">已订阅</string>
+    <string-array name="language_options">
+        <item>跟随系统</item>
+        <item>简体中文</item>
+        <item>English</item>
+    </string-array>
+</resources>
