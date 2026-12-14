@@ -1,6 +1,7 @@
 Objects/
 Listings/
 server/node_modules
+server/.certs/
 android/.gradle/
 android/build/
 android/**/build/

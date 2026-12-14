@@ -1,5 +1,7 @@
 package com.mwd.android.dzkz;
 
+import android.util.Log;
+
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -74,6 +76,7 @@ final class Api {
                 socket = connection;
                 new Thread(() -> readLoop(connection, reader), "tcp-reader").start();
             } catch (Exception error) {
+                Log.w("DeviceTls", "Connection failed: " + error.getClass().getSimpleName() + ": " + error.getMessage());
                 try { connection.close(); } catch (Exception ignored) {}
                 throw error;
             }

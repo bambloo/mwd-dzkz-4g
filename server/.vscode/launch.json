@@ -14,6 +14,17 @@
       "runtimeArgs": [
         "--experimental-strip-types"
       ],
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "MARIADB_HOST": "127.0.0.1",
+        "MARIADB_PORT": "3306",
+        "MARIADB_USER": "root",
+        "MARIADB_PASSWORD": "${env:MARIADB_PASSWORD}",
+        "MARIADB_DATABASE": "mwd_dzkz",
+        "DEVICE_CLAIM_CODE": "${env:DEVICE_CLAIM_CODE}",
+        "TLS_CERT": "${workspaceFolder}/.certs/cert.pem",
+        "TLS_KEY": "${workspaceFolder}/.certs/key.pem"
+      },
       "program": "${workspaceFolder}\\main.ts",
     }
   ]
