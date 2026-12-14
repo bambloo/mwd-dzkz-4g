@@ -4,6 +4,7 @@
 #include "defines.h"
 
 void timed_relay_start();
+void timed_relay_start_remote(uint16_t minutes);
 void timed_relay_stop(uint8_t clear);
 void timed_relay_add_time(int value);
 void timed_relay_sub_time(int value);

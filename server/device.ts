@@ -5,7 +5,7 @@ interface DeviceInfo {
     id: string;
 }
 
-class Device {
+export class Device {
     socket?: Socket;
     private input: Buffer = Buffer.alloc(0);
     private command: string = "";
@@ -44,8 +44,17 @@ class Device {
 
             console.log(c);
             const spl = c.split(",");
-            const fun = spl[0];
-            (this as any)[fun](...spl.slice(1));
+            switch (spl[0]) {
+                case "i":
+                    this.i(spl[1]);
+                    break;
+                case "b":
+                    this.b();
+                    break;
+                case "s":
+                    this.s(spl[1], spl[2], spl[3], spl[4], spl[5]);
+                    break;
+            }
         }
     }
 
@@ -68,6 +77,29 @@ class Device {
         const vol = Math.floor(Math.floor(Math.sqrt(Number(volVariance) * 100)) * 1554 / 20470);
         const cur = Math.floor(Math.floor(Math.sqrt(Number(curVariance) * 100)) * 400 / 2047);
         console.log(`status: ${status}, vol: ${vol}, cur: ${cur}, error: ${error}, remainingSeconds: ${remainingSeconds}`);
+    }
+
+    private sendDetectCommand(command: string): boolean {
+        if (!this.socket || this.socket.destroyed || !this.socket.writable) {
+            return false;
+        }
+        this.socket.write(command);
+        return true;
+    }
+
+    startDetect(): boolean {
+        return this.sendDetectCommand("d,1,0#");
+    }
+
+    stopDetect(): boolean {
+        return this.sendDetectCommand("d,0#");
+    }
+
+    startTimedDetect(minutes: number): boolean {
+        if (!Number.isInteger(minutes) || minutes < 1 || minutes > 999) {
+            throw new RangeError("minutes must be an integer from 1 to 999");
+        }
+        return this.sendDetectCommand(`d,1,${minutes}#`);
     }
 
     private resetHeartbeatTimeout() {
@@ -106,6 +138,10 @@ export class DeviceManager {
     }
 
     private constructor() {}
+
+    getDevice(id: string): Device | undefined {
+        return this.device_map.get(id);
+    }
 
     registerDevice(device: Device) {
         this.unregistered_devices.delete(device);

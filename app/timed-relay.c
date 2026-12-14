@@ -73,6 +73,28 @@ void timed_relay_start() {
 	relay_close();
 }
 
+void timed_relay_start_remote(uint16_t minutes) {
+	if (minutes > 999 || global_error || !AQXD) {
+		return;
+	}
+	if (counting_timer_interval) {
+		task_remove(counting_timer_interval);
+		counting_timer_interval = NULL;
+	}
+	counter = minutes;
+	counter_10sec = 0;
+	if (relay_closed()) {
+		if (counter) {
+			counting_timer_interval = task_add(1000, 1000, counting_timer, NULL);
+		}
+	} else {
+		timed_relay_start();
+	}
+	if (counter) {
+		ledseg_set_dec(counter, 0);
+	}
+}
+
 void timed_relay_add_time(int value) {
 	if (relay_closed()) {
 		return;

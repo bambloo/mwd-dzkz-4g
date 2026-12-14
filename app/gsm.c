@@ -65,6 +65,8 @@ uint8_t at_send_buff_works = 0;
 
 static void* gsm_heartbeat_timeout = NULL;
 static void* gsm_status_interval = NULL;
+static char rx_command[32];
+static uint8_t rx_length = 0;
 
 static void gsm_timed_reconnect(void* user_data) {
 	gsm_do_connect();
@@ -74,6 +76,7 @@ static void gsm_timed_reconnect(void* user_data) {
 static void stop_heartbeat() {
 	char i;
 	connected = 0;
+	rx_length = 0;
 	
 	at_send_buff_index = 0;
 	at_sent_buff_index = 0;
@@ -123,18 +126,58 @@ static void at_complete(gsm_at_result_t result)
 }
 
 uint8_t str_buf[48];
-uint8_t rtcp_rem = 0;
-uint8_t *rtcp_buf = 0;
 
-static void on_data() {
-	if (rtcp_buf[0] == 'i') {
-		memcpy(gsm_id.id, &rtcp_buf[2], 16);
+static void on_command() {
+	uint8_t index;
+	uint16_t minutes = 0;
+	switch (rx_command[0]) {
+	case 'i':
+		if (rx_length != 18 || rx_command[1] != ',') {
+			return;
+		}
+		memcpy(gsm_id.id, rx_command + 2, 16);
 		gsm_id.id[16] = 0;
 		
 		eeprom_write(0, (char*)&gsm_id, sizeof(gsm_id));
 		
 		sprintf(str_buf, "i,%s#", gsm_id.id);
 		gsm_send_data(str_buf, 19);
+		break;
+	case 'd':
+		if (rx_length < 3 || rx_command[1] != ',') {
+			break;
+		}
+		if (rx_command[2] == '0') {
+			timed_relay_stop(0);
+		} else if (rx_command[2] == '1') {
+			for (index = 4; index < rx_length; index++) {
+				if (rx_command[index] < '0' || rx_command[index] > '9') {
+					return;
+				}
+				minutes = minutes * 10 + rx_command[index] - '0';
+			}
+			timed_relay_start_remote(minutes);
+		}
+		break;
+	}
+}
+
+static void on_data(const char *input) {
+	while (*input) {
+		if (*input == '#') {
+			if (rx_length < sizeof(rx_command)) {
+				rx_command[rx_length] = '\0';
+				on_command();
+			}
+			rx_length = 0;
+		} else if (rx_length < sizeof(rx_command)) {
+			if (rx_length < sizeof(rx_command) - 1) {
+				rx_command[rx_length++] = *input;
+			} else {
+				rx_length = sizeof(rx_command);
+			}
+		}
+		input++;
 	}
 }
 
@@ -175,15 +218,11 @@ static void on_at_pair() {
 		if (val == *(uint32_t*)"disc") {
 			stop_heartbeat();
 		} else if (val == *(uint32_t*)"rtcp") {
-			rtcp_rem = at_pair.value[10] - '0';
 			if (at_pair.value[11] != ',') {
-				rtcp_rem = s_cursor - 13;
-				rtcp_buf = &at_pair.value[13];
+				on_data((const char *)&at_pair.value[13]);
 			} else {
-				rtcp_rem = s_cursor - 12;
-				rtcp_buf = &at_pair.value[12];
+				on_data((const char *)&at_pair.value[12]);
 			}
-			on_data();
 			
 			at_state = AT_START;
 		}
