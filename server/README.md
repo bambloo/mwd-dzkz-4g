@@ -21,6 +21,30 @@ Device IDs are exactly eight decimal digits, including leading zeroes. A new ID 
 
 The bundled `development-cert.pem` and `development-key.pem` are shared, self-signed development credentials. **Never use them in production or with real credentials:** anyone with the repository can impersonate the server. The VS Code launch configurations use these files by default. Android debug builds trust their public certificate as well as the existing local debug certificate; release builds trust only system certificate authorities. For production, configure a trusted certificate and a private key kept outside the repository. Never include a private key in the Android app.
 
+## Linux systemd service
+
+Install Node.js 22.6 or later and run `npm ci --omit=dev` in the server directory. Create the MariaDB database and a dedicated service account, and ensure the account can read the application, Node.js executable, TLS certificate, and private key. The database user needs the permissions described above. Copy the application to its permanent location before installing the service.
+
+Edit the non-secret defaults at the top of `install-systemd.sh`, including `SERVICE_USER`, and set `TLS_CERT` and `TLS_KEY` to production credentials when available, then run:
+
+```bash
+sudo bash server/install-systemd.sh
+```
+
+If `MARIADB_PASSWORD` or `DEVICE_CLAIM_CODE` is unset in both the script and its environment, the script prompts for it without echoing. Review the configured defaults before use, and do not put real secrets in a tracked script. The installer writes `/etc/mwd-dzkz-server.env` with mode `0600`, installs `/etc/systemd/system/mwd-dzkz-server.service`, and enables and restarts the service. Existing files require interactive confirmation before replacement. The environment file is readable by root and its values are passed to the service process; protect the host and service account accordingly.
+
+`TLS_CERT` and `TLS_KEY` may each be empty; the corresponding bundled development file is used. The resulting certificate and key must match, and the service account must be able to read both. The bundled credentials are for development only.
+
+All server environment variables (`MARIADB_HOST`, `MARIADB_PORT`, `MARIADB_USER`, `MARIADB_PASSWORD`, `MARIADB_DATABASE`, `DEVICE_CLAIM_CODE`, `TLS_CERT`, and `TLS_KEY`) are defined in the script and can also be supplied in its environment. `APP_DIR`, `NODE_BIN`, and `SERVICE_USER` control installation; set `NODE_BIN` explicitly if Node.js is not on root's `PATH`. If running as root without `sudo`, `SERVICE_USER` must be set explicitly. Check startup and logs with `systemctl status mwd-dzkz-server` and `journalctl -u mwd-dzkz-server -f`. The service has no interactive console; use the mobile API for control.
+
+Run `bash server/install-systemd.test.sh` on Linux to test the installer without changing system services. To run the tests and then generate deployment files using the real configuration rather than the test fixtures, use:
+
+```bash
+SERVICE_USER="$(id -un)" bash server/install-systemd.test.sh --generate "$HOME/mwd-dzkz-systemd"
+```
+
+The output directory must not already contain `mwd-dzkz-server.service` or `mwd-dzkz-server.env`. The service references the current application and Node.js paths and expects the environment file at `/etc/mwd-dzkz-server.env`. Copy the generated environment file there with mode `0600` and the service file to `/etc/systemd/system/mwd-dzkz-server.service` with mode `0644`; then run `systemctl daemon-reload` and enable or start the service when ready. Generation does not install or start anything. The environment file contains credentials and must be kept out of version control.
+
 Each TCP message is a line of UTF-8 JSON terminated by a newline. Example request:
 
 ```json
