@@ -8,169 +8,394 @@ import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { DeviceManager } from "./device.ts";
 import { MobileServer } from "./mobile-tcp.ts";
-import type { MobileClient, MobileRequest, MobileRequestHandler } from "./mobile-client.ts";
+import type {
+    MobileClient,
+    MobileRequest,
+    MobileRequestHandler,
+} from "./mobile-client.ts";
 import { startMobileServer } from "./mobile.ts";
 
 class TestClient extends EventEmitter {
-  private readonly socket: Socket;
-  private nextId = 0;
-  private readonly pending = new Map<number, (message: any) => void>();
+    private readonly socket: Socket;
+    private nextId = 0;
+    private readonly pending = new Map<number, (message: any) => void>();
 
-  constructor(port: number, ca?: Buffer) {
-    super();
-    this.socket = ca ? connectTls({ port, host: "127.0.0.1", ca }) : createConnection({ port, host: "127.0.0.1" });
-    const lines = createInterface({ input: this.socket });
-    lines.on("line", line => {
-      const message = JSON.parse(line);
-      if (message.id) {
-        this.pending.get(message.id)?.(message);
-        this.pending.delete(message.id);
-      } else this.emit(message.event, message);
-    });
-  }
+    constructor(port: number, ca?: Buffer) {
+        super();
+        this.socket = ca
+            ? connectTls({ port, host: "127.0.0.1", ca })
+            : createConnection({ port, host: "127.0.0.1" });
+        const lines = createInterface({ input: this.socket });
+        lines.on("line", (line) => {
+            const message = JSON.parse(line);
+            if (message.id) {
+                this.pending.get(message.id)?.(message);
+                this.pending.delete(message.id);
+            } else this.emit(message.event, message);
+        });
+    }
 
-  connected(): Promise<void> { return once(this.socket, this.socket instanceof TLSSocket ? "secureConnect" : "connect").then(() => undefined); }
-  request(command: string, data?: object, token?: string): Promise<any> {
-    const id = ++this.nextId;
-    const result = new Promise(resolve => this.pending.set(id, resolve));
-    this.socket.write(JSON.stringify({ id, command, data, token }) + "\n");
-    return result;
-  }
-  close() { this.socket.destroy(); }
+    connected(): Promise<void> {
+        return once(
+            this.socket,
+            this.socket instanceof TLSSocket ? "secureConnect" : "connect",
+        ).then(() => undefined);
+    }
+    request(command: string, data?: object, token?: string): Promise<any> {
+        const id = ++this.nextId;
+        const result = new Promise((resolve) => this.pending.set(id, resolve));
+        this.socket.write(JSON.stringify({ id, command, data, token }) + "\n");
+        return result;
+    }
+    close() {
+        this.socket.destroy();
+    }
 }
 
 test("TCP server handles requests, events and disconnects", () => {
-  let disconnected = 0;
-  const handler: MobileRequestHandler = {
-    handle(client: MobileClient, request: MobileRequest) {
-      if (request.command === "subscribe") setImmediate(() => client.send({ event: "device", device: { deviceId: "123" } }));
-      return Promise.resolve({ ok: true as const, data: { command: request.command } });
-    },
-    disconnect() { disconnected++; },
-  };
-  const server = new MobileServer(handler);
-  let connection: TestClient;
-  let raw: Socket;
-  return new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve)).then(() => {
-    connection = new TestClient((server.address() as AddressInfo).port);
-    return connection.connected()
-      .then(() => connection.request("deviceList"))
-      .then(result => {
-        assert.deepEqual(result.data, { command: "deviceList" });
-        const event = once(connection, "device");
-        return connection.request("subscribe").then(response => {
-          assert.equal(response.ok, true);
-          return event;
-        });
-      })
-      .then(event => {
-        assert.equal(event[0].device.deviceId, "123");
-        raw = createConnection({ port: (server.address() as AddressInfo).port, host: "127.0.0.1" });
-        return once(raw, "connect");
-      })
-      .then(() => {
-        const response = once(raw, "data");
-        raw.write('{"id":7,"command":"device');
-        raw.write('List"}\n');
-        return response;
-      })
-      .then(response => {
-        assert.equal(JSON.parse(response[0].toString()).id, 7);
-        const closed = once(raw, "close");
-        raw.write("invalid json\n");
-        return closed;
-      })
-      .finally(() => {
-        connection.close();
-        if (raw) raw.destroy();
-        return new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-      })
-      .then(() => { assert.equal(disconnected, 2); });
-  });
+    let disconnected = 0;
+    const handler: MobileRequestHandler = {
+        handle(client: MobileClient, request: MobileRequest) {
+            if (request.command === "subscribe")
+                setImmediate(() =>
+                    client.send({
+                        event: "device",
+                        device: { deviceId: "123" },
+                    }),
+                );
+            return Promise.resolve({
+                ok: true as const,
+                data: { command: request.command },
+            });
+        },
+        disconnect() {
+            disconnected++;
+        },
+    };
+    const server = new MobileServer(handler);
+    let connection: TestClient;
+    let raw: Socket;
+    return new Promise<void>((resolve) =>
+        server.listen(0, "127.0.0.1", resolve),
+    ).then(() => {
+        connection = new TestClient((server.address() as AddressInfo).port);
+        return connection
+            .connected()
+            .then(() => connection.request("deviceList"))
+            .then((result) => {
+                assert.deepEqual(result.data, { command: "deviceList" });
+                const event = once(connection, "device");
+                return connection.request("subscribe").then((response) => {
+                    assert.equal(response.ok, true);
+                    return event;
+                });
+            })
+            .then((event) => {
+                assert.equal(event[0].device.deviceId, "123");
+                raw = createConnection({
+                    port: (server.address() as AddressInfo).port,
+                    host: "127.0.0.1",
+                });
+                return once(raw, "connect");
+            })
+            .then(() => {
+                const response = once(raw, "data");
+                raw.write('{"id":7,"command":"device');
+                raw.write('List"}\n');
+                return response;
+            })
+            .then((response) => {
+                assert.equal(JSON.parse(response[0].toString()).id, 7);
+                const closed = once(raw, "close");
+                raw.write("invalid json\n");
+                return closed;
+            })
+            .finally(() => {
+                connection.close();
+                if (raw) raw.destroy();
+                return new Promise<void>((resolve, reject) =>
+                    server.close((error) =>
+                        error ? reject(error) : resolve(),
+                    ),
+                );
+            })
+            .then(() => {
+                assert.equal(disconnected, 2);
+            });
+    });
 });
 
-test("accounts, device ownership, controls and live events over TLS", { skip: !process.env.MARIADB_TEST_DATABASE || !process.env.TLS_CERT || !process.env.TLS_KEY }, () => {
-  process.env.MARIADB_DATABASE = process.env.MARIADB_TEST_DATABASE;
-  process.env.DEVICE_CLAIM_CODE = "test-binding-code";
-  class FakeSocket extends EventEmitter {
-    writable = true;
-    destroyed = false;
-    messages: string[] = [];
-    write(message: string) { this.messages.push(message); return true; }
-    destroy() { this.destroyed = true; }
-  }
-  const socket = new FakeSocket();
-  const suffix = randomBytes(6).toString("hex");
-  const usernames = [`alice_${suffix}`, `bob_${suffix}`];
-  const createdUsers: string[] = [];
-  return startMobileServer().then(({ server, client }) => {
-    let connection: TestClient;
-    let alice: string;
-    let bob: string;
-    const id = randomBytes(8).toString("hex");
-    const ready = server.listening ? Promise.resolve() : new Promise<void>(resolve => server.once("listening", resolve));
-    return ready.then(() => {
-      const ca = readFileSync(process.env.TLS_TEST_CA || process.env.TLS_CERT!);
-      connection = new TestClient(19981, ca);
-      return connection.connected()
-        .then(() => usernames.reduce((chain, username) => chain.then(() =>
-          connection.request("register", { username, password: "password123" }).then(result => {
-            assert.equal(result.ok, true);
-            createdUsers.push(username);
-          })), Promise.resolve()))
-        .then(() => connection.request("register", { username: usernames[0], password: "password123" })).then(result => assert.equal(result.ok, false))
-        .then(() => connection.request("login", { username: usernames[0], password: "incorrect" })).then(result => assert.equal(result.ok, false))
-        .then(() => connection.request("login", { username: usernames[0], password: "password123" })).then(result => { alice = result.data.token; })
-        .then(() => connection.request("login", { username: usernames[1], password: "password123" })).then(result => { bob = result.data.token; })
-        .then(() => connection.request("deviceAdd", { deviceId: id, name: "Pump", location: "A", code: "wrong" }, alice)).then(result => assert.equal(result.ok, false))
-        .then(() => connection.request("deviceAdd", { deviceId: id, name: "Pump", location: "A", code: "test-binding-code" }, alice)).then(result => assert.equal(result.ok, true))
-        .then(() => connection.request("deviceList", undefined, bob)).then(result => assert.equal(result.data.length, 0))
-        .then(() => connection.request("deviceControl", { deviceId: id, action: "start" }, bob)).then(result => assert.equal(result.ok, false))
-        .then(() => {
-          DeviceManager.instance.onConnection(socket as unknown as Socket);
-          socket.emit("data", Buffer.from(`i,${id}#`));
-          return connection.request("subscribe", undefined, alice);
-        })
-        .then(result => {
-          assert.equal(result.ok, true);
-          const event = once(connection, "device");
-          socket.emit("data", Buffer.from("s,1,190361,65472,6,123#"));
-          return event;
-        })
-        .then(event => {
-          assert.equal(event[0].device.deviceId, id);
-          assert.deepEqual(event[0].device.status, { running: true, voltage: 331, current: 499, error: 6, remainingSeconds: 123 });
-          connection.close();
-          connection = new TestClient(19981, ca);
-          return connection.connected();
-        })
-        .then(() => connection.request("subscribe", undefined, alice))
-        .then(result => {
-          assert.equal(result.ok, true);
-          const event = once(connection, "device");
-          socket.emit("data", Buffer.from("s,0,190361,65472,0,0#"));
-          return event;
-        })
-        .then(event => assert.equal(event[0].device.status.running, false))
-        .then(() => connection.request("deviceControl", { deviceId: id, action: "start", minutes: 5 }, alice)).then(result => assert.equal(result.ok, true))
-        .then(() => connection.request("deviceControl", { deviceId: id, action: "stop" }, alice)).then(result => {
-          assert.equal(result.ok, true);
-          assert.deepEqual(socket.messages, ["d,1,5#", "d,0#"]);
-        })
-        .then(() => connection.request("deviceUpdate", { deviceId: id, name: "Pump 2", location: "B" }, alice)).then(result => assert.equal(result.ok, true))
-        .then(() => connection.request("deviceUpdate", { deviceId: id, name: "Pump 2", location: "B" }, alice)).then(result => assert.equal(result.ok, true))
-        .then(() => connection.request("deviceList", undefined, alice)).then(result => assert.equal(result.data[0].name, "Pump 2"))
-        .then(() => connection.request("deviceRemove", { deviceId: id }, alice)).then(result => assert.equal(result.ok, true))
-        .then(() => connection.request("logout", {}, alice)).then(result => assert.equal(result.ok, true))
-        .then(() => connection.request("deviceList", undefined, alice)).then(result => assert.equal(result.error, "AUTH_REQUIRED"));
-    }).finally(() => {
-      if (connection) connection.close();
-      socket.emit("close");
-      return new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
-        .then(() => createdUsers.reduce((chain, username) => chain.then(() =>
-          client.query("DELETE FROM devices WHERE ownerId IN (SELECT id FROM users WHERE username = ?)", [username])
-            .then(() => client.query("DELETE FROM users WHERE username = ?", [username])).then(() => undefined)), Promise.resolve()))
-        .finally(() => client.end());
-    });
-  });
-});
+test(
+    "accounts, device ownership, controls and live events over TLS",
+    {
+        skip:
+            !process.env.MARIADB_TEST_DATABASE ||
+            !process.env.TLS_CERT ||
+            !process.env.TLS_KEY,
+    },
+    () => {
+        process.env.MARIADB_DATABASE = process.env.MARIADB_TEST_DATABASE;
+        process.env.DEVICE_CLAIM_CODE = "test-binding-code";
+        class FakeSocket extends EventEmitter {
+            writable = true;
+            destroyed = false;
+            messages: string[] = [];
+            write(message: string) {
+                this.messages.push(message);
+                return true;
+            }
+            destroy() {
+                this.destroyed = true;
+            }
+        }
+        const socket = new FakeSocket();
+        const suffix = randomBytes(6).toString("hex");
+        const usernames = [`alice_${suffix}`, `bob_${suffix}`];
+        const createdUsers: string[] = [];
+        return startMobileServer().then(({ server, client }) => {
+            let connection: TestClient;
+            let alice: string;
+            let bob: string;
+            const id = randomBytes(8).toString("hex");
+            const ready = server.listening
+                ? Promise.resolve()
+                : new Promise<void>((resolve) =>
+                      server.once("listening", resolve),
+                  );
+            return ready
+                .then(() => {
+                    const ca = readFileSync(
+                        process.env.TLS_TEST_CA || process.env.TLS_CERT!,
+                    );
+                    connection = new TestClient(19981, ca);
+                    return connection
+                        .connected()
+                        .then(() =>
+                            usernames.reduce(
+                                (chain, username) =>
+                                    chain.then(() =>
+                                        connection
+                                            .request("register", {
+                                                username,
+                                                password: "password123",
+                                            })
+                                            .then((result) => {
+                                                assert.equal(result.ok, true);
+                                                createdUsers.push(username);
+                                            }),
+                                    ),
+                                Promise.resolve(),
+                            ),
+                        )
+                        .then(() =>
+                            connection.request("register", {
+                                username: usernames[0],
+                                password: "password123",
+                            }),
+                        )
+                        .then((result) => assert.equal(result.ok, false))
+                        .then(() =>
+                            connection.request("login", {
+                                username: usernames[0],
+                                password: "incorrect",
+                            }),
+                        )
+                        .then((result) => assert.equal(result.ok, false))
+                        .then(() =>
+                            connection.request("login", {
+                                username: usernames[0],
+                                password: "password123",
+                            }),
+                        )
+                        .then((result) => {
+                            alice = result.data.token;
+                        })
+                        .then(() =>
+                            connection.request("login", {
+                                username: usernames[1],
+                                password: "password123",
+                            }),
+                        )
+                        .then((result) => {
+                            bob = result.data.token;
+                        })
+                        .then(() =>
+                            connection.request(
+                                "deviceAdd",
+                                {
+                                    deviceId: id,
+                                    name: "Pump",
+                                    location: "A",
+                                    code: "wrong",
+                                },
+                                alice,
+                            ),
+                        )
+                        .then((result) => assert.equal(result.ok, false))
+                        .then(() =>
+                            connection.request(
+                                "deviceAdd",
+                                {
+                                    deviceId: id,
+                                    name: "Pump",
+                                    location: "A",
+                                    code: "test-binding-code",
+                                },
+                                alice,
+                            ),
+                        )
+                        .then((result) => assert.equal(result.ok, true))
+                        .then(() =>
+                            connection.request("deviceList", undefined, bob),
+                        )
+                        .then((result) => assert.equal(result.data.length, 0))
+                        .then(() =>
+                            connection.request(
+                                "deviceControl",
+                                { deviceId: id, action: "start" },
+                                bob,
+                            ),
+                        )
+                        .then((result) => assert.equal(result.ok, false))
+                        .then(() => {
+                            DeviceManager.instance.onConnection(
+                                socket as unknown as Socket,
+                            );
+                            socket.emit("data", Buffer.from(`i,${id}#`));
+                            return connection.request(
+                                "subscribe",
+                                undefined,
+                                alice,
+                            );
+                        })
+                        .then((result) => {
+                            assert.equal(result.ok, true);
+                            const event = once(connection, "device");
+                            socket.emit(
+                                "data",
+                                Buffer.from("s,1,190361,65472,6,123#"),
+                            );
+                            return event;
+                        })
+                        .then((event) => {
+                            assert.equal(event[0].device.deviceId, id);
+                            assert.deepEqual(event[0].device.status, {
+                                running: true,
+                                voltage: 331,
+                                current: 499,
+                                error: 6,
+                                remainingSeconds: 123,
+                            });
+                            connection.close();
+                            connection = new TestClient(19981, ca);
+                            return connection.connected();
+                        })
+                        .then(() =>
+                            connection.request("subscribe", undefined, alice),
+                        )
+                        .then((result) => {
+                            assert.equal(result.ok, true);
+                            const event = once(connection, "device");
+                            socket.emit(
+                                "data",
+                                Buffer.from("s,0,190361,65472,0,0#"),
+                            );
+                            return event;
+                        })
+                        .then((event) =>
+                            assert.equal(event[0].device.status.running, false),
+                        )
+                        .then(() =>
+                            connection.request(
+                                "deviceControl",
+                                { deviceId: id, action: "start", minutes: 5 },
+                                alice,
+                            ),
+                        )
+                        .then((result) => assert.equal(result.ok, true))
+                        .then(() =>
+                            connection.request(
+                                "deviceControl",
+                                { deviceId: id, action: "stop" },
+                                alice,
+                            ),
+                        )
+                        .then((result) => {
+                            assert.equal(result.ok, true);
+                            assert.deepEqual(socket.messages, [
+                                "d,1,5#",
+                                "d,0#",
+                            ]);
+                        })
+                        .then(() =>
+                            connection.request(
+                                "deviceUpdate",
+                                { deviceId: id, name: "Pump 2", location: "B" },
+                                alice,
+                            ),
+                        )
+                        .then((result) => assert.equal(result.ok, true))
+                        .then(() =>
+                            connection.request(
+                                "deviceUpdate",
+                                { deviceId: id, name: "Pump 2", location: "B" },
+                                alice,
+                            ),
+                        )
+                        .then((result) => assert.equal(result.ok, true))
+                        .then(() =>
+                            connection.request("deviceList", undefined, alice),
+                        )
+                        .then((result) =>
+                            assert.equal(result.data[0].name, "Pump 2"),
+                        )
+                        .then(() =>
+                            connection.request(
+                                "deviceRemove",
+                                { deviceId: id },
+                                alice,
+                            ),
+                        )
+                        .then((result) => assert.equal(result.ok, true))
+                        .then(() => connection.request("logout", {}, alice))
+                        .then((result) => assert.equal(result.ok, true))
+                        .then(() =>
+                            connection.request("deviceList", undefined, alice),
+                        )
+                        .then((result) =>
+                            assert.equal(result.error, "AUTH_REQUIRED"),
+                        );
+                })
+                .finally(() => {
+                    if (connection) connection.close();
+                    socket.emit("close");
+                    return new Promise<void>((resolve, reject) =>
+                        server.close((error) =>
+                            error ? reject(error) : resolve(),
+                        ),
+                    )
+                        .then(() =>
+                            createdUsers.reduce(
+                                (chain, username) =>
+                                    chain.then(() =>
+                                        client
+                                            .query(
+                                                "DELETE FROM devices WHERE ownerId IN (SELECT id FROM users WHERE username = ?)",
+                                                [username],
+                                            )
+                                            .then(() =>
+                                                client.query(
+                                                    "DELETE FROM users WHERE username = ?",
+                                                    [username],
+                                                ),
+                                            )
+                                            .then(() => undefined),
+                                    ),
+                                Promise.resolve(),
+                            ),
+                        )
+                        .finally(() => client.end());
+                });
+        });
+    },
+);

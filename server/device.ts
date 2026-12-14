@@ -3,7 +3,12 @@ import { randomBytes } from "crypto";
 import { EventEmitter } from "events";
 import type { Pool } from "mariadb";
 
-export type DeviceRecord = { deviceId: string; ownerId: string; name: string; location: string };
+export type DeviceRecord = {
+    deviceId: string;
+    ownerId: string;
+    name: string;
+    location: string;
+};
 
 interface DeviceInfo {
     id: string;
@@ -14,7 +19,13 @@ export class Device {
     private input: Buffer = Buffer.alloc(0);
     private command: string = "";
     private heartbeatTimer?: ReturnType<typeof setTimeout>;
-    public status?: { running: boolean; voltage: number; current: number; error: number; remainingSeconds: number };
+    public status?: {
+        running: boolean;
+        voltage: number;
+        current: number;
+        error: number;
+        remainingSeconds: number;
+    };
 
     public device_info: DeviceInfo = {
         id: "unknown",
@@ -77,13 +88,31 @@ export class Device {
         this.resetHeartbeatTimeout();
     }
 
-    s(status: string, volVariance: string, curVariance: string, error: string, remainingSeconds: string) {
+    s(
+        status: string,
+        volVariance: string,
+        curVariance: string,
+        error: string,
+        remainingSeconds: string,
+    ) {
         this.resetHeartbeatTimeout();
-        const vol = Math.floor(Math.floor(Math.sqrt(Number(volVariance) * 100)) * 1554 / 20470);
-        const cur = Math.floor(Math.floor(Math.sqrt(Number(curVariance) * 100)) * 400 / 2047);
-        this.status = { running: status === "1", voltage: vol, current: cur, error: Number(error), remainingSeconds: Number(remainingSeconds) };
+        const vol = Math.floor(
+            (Math.floor(Math.sqrt(Number(volVariance) * 100)) * 1554) / 20470,
+        );
+        const cur = Math.floor(
+            (Math.floor(Math.sqrt(Number(curVariance) * 100)) * 400) / 2047,
+        );
+        this.status = {
+            running: status === "1",
+            voltage: vol,
+            current: cur,
+            error: Number(error),
+            remainingSeconds: Number(remainingSeconds),
+        };
         DeviceManager.instance.emit("status", this);
-        console.log(`status: ${status}, vol: ${vol}, cur: ${cur}, error: ${error}, remainingSeconds: ${remainingSeconds}`);
+        console.log(
+            `status: ${status}, vol: ${vol}, cur: ${cur}, error: ${error}, remainingSeconds: ${remainingSeconds}`,
+        );
     }
 
     private sendDetectCommand(command: string): boolean {
@@ -146,17 +175,25 @@ export class DeviceManager extends EventEmitter {
         }
     }
 
-    private constructor() { super(); }
+    private constructor() {
+        super();
+    }
 
     initDatabase(database: Pool): Promise<void> {
-        return Promise.resolve().then(() => database.query(`CREATE TABLE IF NOT EXISTS devices (
+        return Promise.resolve()
+            .then(() =>
+                database.query(`CREATE TABLE IF NOT EXISTS devices (
           deviceId CHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
           ownerId CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
           name VARCHAR(64) NOT NULL,
           location VARCHAR(128) NOT NULL,
           INDEX devices_owner_idx (ownerId),
           CONSTRAINT devices_owner_fk FOREIGN KEY (ownerId) REFERENCES users(id)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`)).then(() => { this.database = database; });
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`),
+            )
+            .then(() => {
+                this.database = database;
+            });
     }
 
     releaseDatabase(database: Pool): void {
@@ -164,39 +201,86 @@ export class DeviceManager extends EventEmitter {
     }
 
     private getDatabase(): Pool {
-        if (!this.database) throw new Error("Device database is not initialized");
+        if (!this.database)
+            throw new Error("Device database is not initialized");
         return this.database;
     }
 
     findRecord(deviceId: string): Promise<DeviceRecord | undefined> {
-        return Promise.resolve().then(() => this.getDatabase().query(
-            "SELECT deviceId, ownerId, name, location FROM devices WHERE deviceId = ?", [deviceId]))
+        return Promise.resolve()
+            .then(() =>
+                this.getDatabase().query(
+                    "SELECT deviceId, ownerId, name, location FROM devices WHERE deviceId = ?",
+                    [deviceId],
+                ),
+            )
             .then((records: DeviceRecord[]) => records[0]);
     }
 
-    findOwnedRecord(ownerId: string, deviceId: string): Promise<DeviceRecord | undefined> {
-        return Promise.resolve().then(() => this.getDatabase().query(
-            "SELECT deviceId, ownerId, name, location FROM devices WHERE ownerId = ? AND deviceId = ?", [ownerId, deviceId]))
+    findOwnedRecord(
+        ownerId: string,
+        deviceId: string,
+    ): Promise<DeviceRecord | undefined> {
+        return Promise.resolve()
+            .then(() =>
+                this.getDatabase().query(
+                    "SELECT deviceId, ownerId, name, location FROM devices WHERE ownerId = ? AND deviceId = ?",
+                    [ownerId, deviceId],
+                ),
+            )
             .then((records: DeviceRecord[]) => records[0]);
     }
 
     listRecords(ownerId: string): Promise<DeviceRecord[]> {
-        return Promise.resolve().then(() => this.getDatabase().query("SELECT deviceId, ownerId, name, location FROM devices WHERE ownerId = ?", [ownerId]));
+        return Promise.resolve().then(() =>
+            this.getDatabase().query(
+                "SELECT deviceId, ownerId, name, location FROM devices WHERE ownerId = ?",
+                [ownerId],
+            ),
+        );
     }
 
     addRecord(record: DeviceRecord): Promise<void> {
-        return Promise.resolve().then(() => this.getDatabase().query("INSERT INTO devices (deviceId, ownerId, name, location) VALUES (?, ?, ?, ?)",
-            [record.deviceId, record.ownerId, record.name, record.location])).then(() => undefined);
+        return Promise.resolve()
+            .then(() =>
+                this.getDatabase().query(
+                    "INSERT INTO devices (deviceId, ownerId, name, location) VALUES (?, ?, ?, ?)",
+                    [
+                        record.deviceId,
+                        record.ownerId,
+                        record.name,
+                        record.location,
+                    ],
+                ),
+            )
+            .then(() => undefined);
     }
 
-    updateRecord(ownerId: string, deviceId: string, name: string, location: string): Promise<boolean> {
-        return Promise.resolve().then(() => this.getDatabase().query("UPDATE devices SET name = ?, location = ? WHERE ownerId = ? AND deviceId = ?",
-            [name, location, ownerId, deviceId])).then(result => !!result.affectedRows);
+    updateRecord(
+        ownerId: string,
+        deviceId: string,
+        name: string,
+        location: string,
+    ): Promise<boolean> {
+        return Promise.resolve()
+            .then(() =>
+                this.getDatabase().query(
+                    "UPDATE devices SET name = ?, location = ? WHERE ownerId = ? AND deviceId = ?",
+                    [name, location, ownerId, deviceId],
+                ),
+            )
+            .then((result) => !!result.affectedRows);
     }
 
     removeRecord(ownerId: string, deviceId: string): Promise<boolean> {
-        return Promise.resolve().then(() => this.getDatabase().query("DELETE FROM devices WHERE ownerId = ? AND deviceId = ?", [ownerId, deviceId]))
-            .then(result => !!result.affectedRows);
+        return Promise.resolve()
+            .then(() =>
+                this.getDatabase().query(
+                    "DELETE FROM devices WHERE ownerId = ? AND deviceId = ?",
+                    [ownerId, deviceId],
+                ),
+            )
+            .then((result) => !!result.affectedRows);
     }
 
     getDevice(id: string): Device | undefined {
