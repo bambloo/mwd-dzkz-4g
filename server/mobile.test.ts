@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { once, EventEmitter } from "node:events";
 import { createConnection, type Socket, type AddressInfo } from "node:net";
 import { createInterface } from "node:readline";
-import { connect as connectTls, TLSSocket } from "node:tls";
+import { connect as connectTls, createSecureContext, TLSSocket } from "node:tls";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
@@ -13,7 +14,17 @@ import type {
     MobileRequest,
     MobileRequestHandler,
 } from "./mobile-client.ts";
-import { startMobileServer } from "./mobile.ts";
+import { resolveTlsPaths, startMobileServer } from "./mobile.ts";
+
+test("TLS paths default independently and allow environment overrides", () => {
+    const defaultCert = fileURLToPath(new URL("./development-cert.pem", import.meta.url));
+    const defaultKey = fileURLToPath(new URL("./development-key.pem", import.meta.url));
+    assert.deepEqual(resolveTlsPaths({}), { cert: defaultCert, key: defaultKey });
+    assert.deepEqual(resolveTlsPaths({ TLS_CERT: "custom-cert" }), { cert: "custom-cert", key: defaultKey });
+    assert.deepEqual(resolveTlsPaths({ TLS_KEY: "custom-key" }), { cert: defaultCert, key: "custom-key" });
+    assert.deepEqual(resolveTlsPaths({ TLS_CERT: "custom-cert", TLS_KEY: "custom-key" }), { cert: "custom-cert", key: "custom-key" });
+    assert.doesNotThrow(() => createSecureContext({ cert: readFileSync(defaultCert), key: readFileSync(defaultKey) }));
+});
 
 class TestClient extends EventEmitter {
     private readonly socket: Socket;

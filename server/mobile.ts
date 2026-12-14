@@ -1,4 +1,5 @@
 import { readFileSync } from "fs";
+import { fileURLToPath } from "url";
 import { timingSafeEqual } from "crypto";
 import mariadb, { type Pool } from "mariadb";
 import { Device, DeviceManager, type DeviceRecord } from "./device.ts";
@@ -17,6 +18,13 @@ const failure = (message: string, error = "REQUEST_FAILED"): MobileResult => ({
     error,
     message,
 });
+
+export function resolveTlsPaths(env: NodeJS.ProcessEnv = process.env) {
+    return {
+        cert: env.TLS_CERT || fileURLToPath(new URL("./development-cert.pem", import.meta.url)),
+        key: env.TLS_KEY || fileURLToPath(new URL("./development-key.pem", import.meta.url)),
+    };
+}
 
 class MobileService implements MobileRequestHandler {
     private readonly db: Pool;
@@ -302,14 +310,11 @@ class MobileService implements MobileRequestHandler {
 export function startMobileServer() {
     return Promise.resolve().then(() => {
         const claimCode = process.env.DEVICE_CLAIM_CODE;
-        const cert = process.env.TLS_CERT;
-        const key = process.env.TLS_KEY;
+        const { cert, key } = resolveTlsPaths();
         if (!claimCode || claimCode.length < 12)
             throw new Error("DEVICE_CLAIM_CODE must be at least 12 characters");
-        if (!cert || !key)
-            throw new Error(
-                "TLS_CERT and TLS_KEY are required for mobile connections",
-            );
+        if (!process.env.TLS_CERT || !process.env.TLS_KEY)
+            console.warn("Using shared development TLS credentials; do not use them in production.");
         const port = Number(process.env.MARIADB_PORT || 3306);
         if (!Number.isInteger(port) || port < 1 || port > 65535)
             throw new Error("Invalid MARIADB_PORT");

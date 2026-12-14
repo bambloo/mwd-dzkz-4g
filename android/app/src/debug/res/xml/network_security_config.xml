@@ -8,6 +8,7 @@
     <debug-overrides>
         <trust-anchors>
             <certificates src="@raw/debug_server_ca" />
+            <certificates src="@raw/debug_shared_server_ca" />
         </trust-anchors>
     </debug-overrides>
 </network-security-config>
