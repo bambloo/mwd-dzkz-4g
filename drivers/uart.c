@@ -39,7 +39,7 @@ void uart_init(bambloo_uart_t *uart) {
 
   DMA_UR2R_CFG = 0x80;
   DMA_UR2R_STA = 0x00;
-  DMA_UR2R_AMT = 31;
+  DMA_UR2R_AMT = sizeof(uart->recv_dma) - 1;
   DMA_UR2R_RXAH = ((uint16_t)uart->recv_dma) >> 8;
   DMA_UR2R_RXAL = ((uint16_t)uart->recv_dma);
   

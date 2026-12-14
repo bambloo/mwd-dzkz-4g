@@ -31,7 +31,7 @@ typedef struct {
 } gsm_id_t;
 
 gsm_id_t gsm_id;
-static gsm_at_pair_t at_pair;
+gsm_at_pair_t at_pair;
 gsm_at_response_t completed;
 
 static at_parse_state_t at_state = AT_START;
@@ -40,11 +40,7 @@ static int8_t s_cursor = 0;
 static void gsm_do_connect();
 static void gsm_send_data(const char *buff, uint16_t length);
 
-static void* gsm_heartbeat_timeout = NULL;
-void gsm_heartbeat_callback(void* param) {
-	gsm_send_data("b#", 2);
-	UNUSED(param);
-}
+uint8_t connected = 0;
 
 typedef struct at_send_buff {
 	uint8_t buff[GSM_AT_COMMAND_MAX + 2];
@@ -52,18 +48,47 @@ typedef struct at_send_buff {
 	gsm_sbuf_state_t stt;
 	uint8_t len;
 	void *user_data;
+	void *timeout;
 } at_send_buff_t;
 
-static at_send_buff_t at_send_buff[4] = { 0 };
-static uint8_t at_send_buff_index = 0;
-static uint8_t at_sent_buff_index = 0;
-static uint8_t at_chck_buff_index = 1;
-static uint8_t at_send_buff_works = 0;
-static uint8_t connected = 0;
+at_send_buff_t at_send_buff[8] = { 0 };
+uint8_t at_send_buff_index = 0;
+uint8_t at_sent_buff_index = 0;
+uint8_t at_chck_buff_index = 1;
+uint8_t at_send_buff_works = 0;
+
+
+static void* gsm_heartbeat_timeout = NULL;
 
 static void gsm_timed_reconnect(void* user_data) {
 	gsm_do_connect();
 	UNUSED(user_data);
+}
+
+static void stop_heartbeat() {
+	char i;
+	connected = 0;
+	
+	at_send_buff_index = 0;
+	at_sent_buff_index = 0;
+	at_chck_buff_index = 1;
+	at_send_buff_works = 0;
+	
+	for (i = 0; i < 8; i++) {
+		at_send_buff[i].stt = GSM_SBUF_IDLE;
+	}
+	
+	task_remove(gsm_heartbeat_timeout);
+	gsm_heartbeat_timeout = NULL;
+	task_add(3000, 0, gsm_timed_reconnect, 0);
+}
+
+void gsm_heartbeat_callback(void* param) {	
+	gsm_send_data("b#", 2);
+	if (!connected) {
+		stop_heartbeat();
+	}
+	UNUSED(param);
 }
 
 static void at_complete(gsm_at_result_t result)
@@ -73,6 +98,7 @@ static void at_complete(gsm_at_result_t result)
 	at_send_buff[at_sent_buff_index].stt = GSM_SBUF_IDLE;
   callback = at_send_buff[at_sent_buff_index].callback;
 	at_send_buff[at_sent_buff_index].callback = 0;
+	task_remove(at_send_buff[at_sent_buff_index].timeout);
 
   completed.result = result;
   completed.user_data = at_send_buff[at_sent_buff_index].user_data;
@@ -80,7 +106,7 @@ static void at_complete(gsm_at_result_t result)
 		callback(&completed);
 	}
 
-	at_chck_buff_index = (at_sent_buff_index + 1) & 0x03;
+	at_chck_buff_index = (at_sent_buff_index + 1) & 0x07;
 	if (at_send_buff[at_chck_buff_index].stt == GSM_SBUF_FILL) {
 		at_send_buff[at_chck_buff_index].stt = GSM_SBUF_SEND;
 		uart_send(&global_uart, at_send_buff[at_chck_buff_index].buff,
@@ -106,6 +132,11 @@ static void on_data() {
 	}
 }
 
+static void start_heartbeat() {
+	connected = 1;
+	gsm_heartbeat_timeout = task_add(1, 10000, gsm_heartbeat_callback, 0);
+}
+
 static void on_at_pair() {
 	int i = 0;
 	uint32_t key, val;
@@ -120,26 +151,34 @@ static void on_at_pair() {
 				sprintf(str_buf, "i,%s#", gsm_id.id);
 				gsm_send_data(str_buf, 19);
 			}
-			connected = 1;
-			gsm_heartbeat_timeout = task_add(1, 30000, gsm_heartbeat_callback, 0);
+			start_heartbeat();
 		} else {
-			connected = 0;
-			task_add(3000, 0, gsm_timed_reconnect, 0);
+			stop_heartbeat();
 		}
-	} else if (key == *(uint32_t*)"CPIN"){
-	} else if (key == *(uint32_t*)"CSQ"){
-	} else if (key == *(uint32_t*)"CERE"){
-	} else if (key == *(uint32_t*)"MIPC"){
+	}
+//	else if (key == *(uint32_t*)"CPIN"){
+//	}
+//	else if (key == *(uint32_t*)"CSQ"){
+//	}
+//	else if (key == *(uint32_t*)"CERE"){
+//		if (at_pair.value[1] != '1') {
+//				connected = 0;
+//				task_add(3000, 0, gsm_timed_reconnect, 0);
+//		}
+//	}
+	else if (key == *(uint32_t*)"MIPC"){
 		if (((uint32_t*)at_pair.key + 1) == *(uint32_t*)"LOSE") {
-			connected = 0;
-			task_add(3000, 0, gsm_timed_reconnect, 0);
+//			connected = 0;
+//			task_add(3000, 0, gsm_timed_reconnect, 0);
+			stop_heartbeat();
 		}
-	} else if (key == *(uint32_t*)"MIPS"){
-	} else if (key == *(uint32_t*)"MIPU"){
+	}
+//	else if (key == *(uint32_t*)"MIPS"){
+//	}
+	else if (key == *(uint32_t*)"MIPU"){
 		val = *(uint32_t*)(at_pair.value + 2);
 		if (val == *(uint32_t*)"disc") {
-			connected = 0;
-			task_add(3000, 0, gsm_timed_reconnect, 0);
+			stop_heartbeat();
 		} else if (val == *(uint32_t*)"rtcp") {
 			rtcp_rem = at_pair.value[10] - '0';
 			if (at_pair.value[11] != ',') {
@@ -155,10 +194,13 @@ static void on_at_pair() {
 		}
 	} else if (key == *(uint32_t*)"CME ") {
 		at_complete(GSM_AT_ERROR);
-	} else {
-		connected = 0;
-		task_add(3000, 0, gsm_timed_reconnect, 0);
 	}
+//	else if (key == *(uint32_t*)"CEDR") {
+//	}
+//	else if (key == *(uint32_t*)"CTZE") {
+//	}
+//	else if (key == *(uint32_t*)"MATR") {
+//	}
 }
 
 static void byte_callback(uint8_t byte) {
@@ -216,7 +258,7 @@ gsm_at_start_result_t gsm_at_send_len(const char *command, short len,
                                   gsm_at_callback_t callback, void *user_data)
 {
   uint8_t length = 0;
-	at_send_buff_index = (at_send_buff_index + 1) & 0x03;
+	at_send_buff_index = (at_send_buff_index + 1) & 0x07;
 	if (at_send_buff[at_send_buff_index].stt != GSM_SBUF_IDLE) {
 		return GSM_AT_BUSY;
 	}
@@ -238,11 +280,16 @@ gsm_at_start_result_t gsm_at_send_len(const char *command, short len,
   return GSM_AT_STARTED;
 }
 
+void test_timeout(void* param) {
+	stop_heartbeat();
+	UNUSED(param);
+}
+
 gsm_at_start_result_t gsm_at_send(const char *command, short timeout_ms,
                                   gsm_at_callback_t callback, void *user_data)
 {
   uint8_t length = 0;
-	at_send_buff_index = (at_send_buff_index + 1) & 0x03;
+	at_send_buff_index = (at_send_buff_index + 1) & 0x07;
 	if (at_send_buff[at_send_buff_index].stt != GSM_SBUF_IDLE) {
 		return GSM_AT_BUSY;
 	}
@@ -257,6 +304,7 @@ gsm_at_start_result_t gsm_at_send(const char *command, short timeout_ms,
 	
 	at_send_buff[at_send_buff_index].user_data = user_data;
 	at_send_buff[at_send_buff_index].callback = callback;
+	at_send_buff[at_send_buff_index].timeout = task_add(1000, 0, (task_routine_t)test_timeout, (void*)at_send_buff_index);
 
 	if (at_send_buff_works) {
 		at_send_buff[at_send_buff_index].stt = GSM_SBUF_FILL;
@@ -278,52 +326,51 @@ static void gsm_at_connected_callback(const gsm_at_response_t *response) {
 	gsm_at_send("AT+MIPOPEN=0,\"TCP\",\"47.107.28.40\",19980", 900, 0, 0);
 }
 
-static void gsm_do_connect() {
-	task_remove(gsm_heartbeat_timeout);
-	gsm_at_send("AT+MIPCLOSE=0", 900, gsm_at_connected_callback, 0);
-}
-
-static void gsm_at_mipcfg_callback(const gsm_at_response_t *response)
-{
-	if (response->result == GSM_AT_OK) {
-		gsm_do_connect();
-	}
-}
-
-static void gsm_at_mipcall_callback(const gsm_at_response_t *response)
-{
-	if (response->result == GSM_AT_OK) {
-		gsm_at_send("AT+MIPCFG=\"encoding\",0", 900, gsm_at_mipcfg_callback, 0);
-	}
-}
-
-static void gsm_at_cereg_callback(const gsm_at_response_t *response)
-{
-	if (response->result == GSM_AT_OK) {
-		gsm_at_send("AT+MIPCALL?", 900, gsm_at_mipcall_callback, 0);
-	}
-}
-
-static void gsm_at_csq_callback(const gsm_at_response_t *response)
-{
-	if (response->result == GSM_AT_OK) {
-		gsm_at_send("AT+CEREG?", 900, gsm_at_cereg_callback, 0);
-	}
-}
-
 static void gsm_at_cpin_callback(const gsm_at_response_t *response)
 {
-	if (response->result == GSM_AT_OK) {
-		gsm_at_send("AT+CSQ", 900, gsm_at_csq_callback, 0);
-	}
+	gsm_at_send("AT+CSQ", 900, gsm_at_connected_callback, 0);
 }
 
-static void gsm_at_callback(const gsm_at_response_t *response)
-{
-	if (response->result == GSM_AT_OK) {
-		gsm_at_send("AT+CPIN?", 900, gsm_at_cpin_callback, 0);
-	}
+static void gsm_do_connect() {
+	gsm_at_send("AT+MIPCLOSE=0", 900, gsm_at_cpin_callback, 0);
 }
+
+//static void gsm_at_mipcfg_callback(const gsm_at_response_t *response)
+//{
+//	if (response->result == GSM_AT_OK) {
+//		gsm_do_connect();
+//	}
+//}
+
+//static void gsm_at_mipcall_callback(const gsm_at_response_t *response)
+//{
+//	if (response->result == GSM_AT_OK) {
+//		gsm_at_send("AT+MIPCFG=\"encoding\",0", 900, gsm_at_mipcfg_callback, 0);
+//	}
+//}
+
+//static void gsm_at_cereg_callback(const gsm_at_response_t *response)
+//{
+//	if (response->result == GSM_AT_OK) {
+//		gsm_at_send("AT+MIPCALL?", 900, gsm_at_mipcall_callback, 0);
+//	}
+//}
+
+//static void gsm_at_csq_callback(const gsm_at_response_t *response)
+//{
+//	if (response->result == GSM_AT_OK) {
+//		gsm_at_send("AT+CEREG?", 900, gsm_at_cereg_callback, 0);
+//	}
+//}
+
+
+
+//static void gsm_at_callback(const gsm_at_response_t *response)
+//{
+//	if (response->result == GSM_AT_OK) {
+//		gsm_at_send("AT+CPIN?", 900, gsm_at_cpin_callback, 0);
+//	}
+//}
 
 static char tcp_send_buff[128];
 static void gsm_send_data(const char *buff, uint16_t length) {
@@ -337,13 +384,15 @@ void gsm_init(void)
 	eeprom_read((char*)&gsm_id, 0, sizeof(gsm_id));
 	uart_init(&global_uart);
 	uart_set_callback(&global_uart, byte_callback);
-	gsm_at_send("AT", 900, gsm_at_callback, 0);	
+	gsm_do_connect();	
 }
 
+uint16_t tid = 0;
 void gsm_send_status(uint16_t status, uint16_t vol, uint16_t cur, uint16_t cd) {
+	uint8_t len;
 	if (!connected) {
 		return;
 	}
-	uint8_t len = sprintf(str_buf, "s,%d,%d,%d,%d", status, vol, cur, cd);
+	len = sprintf(str_buf, "s,%d,%d,%d,%d#", status, vol, cur, tid++);
 	gsm_send_data(str_buf, len);
 }
