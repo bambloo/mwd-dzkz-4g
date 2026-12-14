@@ -2,6 +2,7 @@
 #include "task.h"
 #include "ledseg.h"
 #include "detect.h"
+#include "display.h"
 #include "gpio.h"
 #include "timed-relay.h"
 
@@ -57,7 +58,7 @@ void mode_setup_key(int key, int event) {
 void mode_setup_init(int enter, int param) {
 	if (!enter) {
 		mode_setup_clear();
-		detect_display(1);
+		display_enable(1);
 		return;
 	}
 	

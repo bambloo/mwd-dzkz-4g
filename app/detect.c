@@ -1,7 +1,7 @@
 #include "detect.h"
+#include "display.h"
 #include "gpio.h"
 #include "defines.h"
-#include "ledseg.h"
 #include "relay.h"
 #include "stc8h.h"
 #include "string.h"
@@ -37,9 +37,6 @@ adc_stat_t xdata stats[DETECT_CHANNEL_CNT];
 uint16_t data sample_cnt = 0;
 
 static void *detector_interval = NULL;
-static void *display_interval = NULL;
-
-static char current_dis_val = 0;
 
 //void detect_curr_togg() {
 //  max_cur_val = CUR2ADC(50);
@@ -104,24 +101,8 @@ static uint8_t detect_add_stat(uint8_t chn, int32_t new_val) {
   return 0;
 }
 
-static void displayer(void *param) {
-	if (timed_relay_rem_time()) {
-		return;
-	}
-  if (global_error) {
-    ledseg_set_err(global_error - 1);
-  } else {
-		if (current_dis_val < 1) {
-			ledseg_set_cur((uint32_t)sqrt(stats[current_dis_val].rms2 * 100) * stats[current_dis_val].c1 / stats[current_dis_val].c2, 0);
-		} else {
-			ledseg_set_vol((uint32_t)sqrt(stats[current_dis_val].rms2 * 100) * stats[current_dis_val].c1 / stats[current_dis_val].c2, 0);
-		}
-		current_dis_val += 1;
-    if (current_dis_val >= 2) {
-      current_dis_val = 0;
-    }
-  }
-	UNUSED(param);
+uint16_t detect_get_value(uint8_t channel) {
+  return (uint32_t)sqrt(stats[channel].rms2 * 100) * stats[channel].c1 / stats[channel].c2;
 }
 
 static void detector(void *param) {
@@ -135,21 +116,10 @@ static void detector(void *param) {
     error |= 0x01;
   }
 #endif
-//#if DETECT_CHANNEL_CNT > 1
-//  if (detect_add_stat(1, detect_load_dac(0xC5))) {
-//    error |= 0x02;
-//  }
-//#endif
-//#if DETECT_CHANNEL_CNT > 2
-//  if (detect_add_stat(2, detect_load_dac(0xC6))) {
-//    error |= 0x04;
-//  }
-//#endif
 
 #if DETECT_CHANNEL_CNT > 1
   va = detect_load_dac(0xCA);
   vb = detect_load_dac(0xCB);
-//  vc = detect_load_dac(0xCC);
 
   status = detect_add_stat(1, va - vb);
 
@@ -219,25 +189,12 @@ static void detector(void *param) {
           global_error = 5;
         }
 				
-				// AQXD = 0;
+				AQXD = 0;
 
-        displayer(NULL);
+        display_refresh();
 				timed_relay_stop(0);
-//      } else {
-//				if (error & 0x20) {
-//					QYD = 0;
-//				} else {
-//					QYD = 1;
-//				}
-//				if (error & 0x40) {
-//					GYD = 0;
-//				} else {
-//					GYD = 1;
-//				}
       }
     } else {
-//			QYD = 1;
-//			GYD = 1;
 		}
   }
 	UNUSED(param);
@@ -247,54 +204,20 @@ static void init_stats() {
   memset(stats, 0, sizeof(stats));
   stats[0].min = CUR2ADC(0.5f);
   stats[1].min = VOL2ADC(190L);
-//  stats[2].min = CUR2ADC(0.5f);
-//  stats[3].min = VOL2ADC(150L);
-//#if DETECT_CHANNEL_CNT > 4
-//  stats[4].min = VOL2ADC(150L);
-//  stats[5].min = VOL2ADC(150L);
-//#endif
 
   stats[0].max = max_cur_val;
   stats[1].max = VOL2ADC(436L);
-//  stats[2].max = max_cur_val;
-//  stats[3].max = VOL2ADC(400L);
-//#if DETECT_CHANNEL_CNT > 4
-//  stats[4].max = VOL2ADC(400L);
-//  stats[5].max = VOL2ADC(400L);
-//#endif
 
   stats[0].wmin = CUR2ADC(0.5f);
   stats[1].wmin = VOL2ADC(190L);
-//  stats[2].wmin = CUR2ADC(0.5f);
-//  stats[3].wmin = VOL2ADC(150L);
-//#if DETECT_CHANNEL_CNT > 4
-//  stats[4].wmin = VOL2ADC(150L);
-//  stats[5].wmin = VOL2ADC(150L);
-//#endif
 
   stats[0].wmax = max_cur_val;
   stats[1].wmax = VOL2ADC(436L);
-//  stats[2].wmax = max_cur_val;
-//  stats[3].wmax = VOL2ADC(400L);
-//#if DETECT_CHANNEL_CNT > 4
-//  stats[4].wmax = VOL2ADC(400L);
-//  stats[5].wmax = VOL2ADC(400L);
-//#endif
 
   stats[0].c1 = 400;
   stats[0].c2 = 2047L;
   stats[1].c1 = 1554L;
   stats[1].c2 = 20470L;
-//  stats[2].c1 = 400;
-//  stats[2].c2 = 2047L;
-//  stats[3].c1 = 198;
-//  stats[3].c2 = 2047L;
-//#if DETECT_CHANNEL_CNT > 4
-//  stats[4].c1 = 1554L;
-//  stats[4].c2 = 20470L;
-//  stats[5].c1 = 1554L;
-//  stats[5].c2 = 20470L;
-//#endif
 }
 
 void detect_init() {
@@ -304,19 +227,4 @@ void detect_init() {
   init_stats();
 	
   detector_interval = task_add(1, 1, detector, NULL);
-}
-
-void detect_display(uint8_t dis) {
-  if (dis) {
-    if (display_interval) {
-			displayer(NULL);
-      return;
-    }
-		current_dis_val = 0;
-		displayer(NULL);
-    display_interval = task_add(2000, 2000, displayer, NULL);
-  } else {
-    task_remove(display_interval);
-    display_interval = NULL;
-  }
 }

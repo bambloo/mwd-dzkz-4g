@@ -7,6 +7,6 @@ void detect_init();
 void detect_start();
 void detect_stop(uint8_t clear);
 void detect_togg();
-void detect_display(uint8_t dis);
+uint16_t detect_get_value(uint8_t channel);
 void detect_curr_togg();
 #endif

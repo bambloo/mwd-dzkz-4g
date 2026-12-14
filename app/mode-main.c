@@ -2,14 +2,14 @@
 #include "task.h"
 #include "defines.h"
 #include "ledseg.h"
-#include "detect.h"
+#include "display.h"
 #include "remote.h"
 #include "gpio.h"
 #include "param.h"
 #include "timed-relay.h"
 
 void main_mode_clear() {
-	detect_display(0);
+	display_enable(0);
 }
 
 void mode_main_init(int enter, int param) {

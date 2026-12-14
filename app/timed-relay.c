@@ -26,7 +26,7 @@ void timed_relay_stop(uint8_t clear) {
 //  operation_timeout = set_timeout(1000, operation_callback, NULL);
 //	
 	 if (clear) {
-//    AQXD = 1;
+    AQXD = 1;
     global_error = 0;
   }
 	if (counting_timer_interval) {
