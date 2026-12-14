@@ -24,6 +24,12 @@ static void init_output_pins() {
 	
 	P5 |= 0x08;
 	P5M0 &= ~0x08; P5M1 &= ~0x08; // SK2
+	
+	P0M0 &= ~0x8c; P0M1 |= 0x8c; // YK VA VB 
+	    
+	P1M0 &= ~0x10; P1M1 |= 0x10; // II 
+
+
 
 	P_SW2 |= 0x80;
 	

@@ -30,9 +30,9 @@ void kernel_init() {
 	mode_setup(MODE_COUNTDOWN, mode_countdown_key, mode_countdown_init, NULL);
 	
 	mode_switch(MODE_SETUP, 0);
-//	
-//	param_load();
-//	remote_init();
+	
+	param_load();
+	remote_init();
 }
 
 void kernel_entry(void) {
@@ -42,8 +42,8 @@ void kernel_entry(void) {
     task_check();
 		keys_check();
 		uart_check(&global_uart);
-//		
-//		remote_check();
-//		mode_tick();
+		
+		remote_check();
+		mode_tick();
   }
 }

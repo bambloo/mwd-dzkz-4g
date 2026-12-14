@@ -30,8 +30,8 @@ void mode_switch(int mode_index, int param) {
 	register_key_listener(modes[mode].key_listener);
 }
 
-void mode_tick() {
-	if (modes[mode].tick) {
-		modes[mode].tick();
-	}
-}
+//void mode_tick() {
+//	if (modes[mode].tick) {
+//		modes[mode].tick();
+//	}
+//}

@@ -17,9 +17,9 @@ void dma_isr() interrupt 13 {
   }
 }
 
-void uart_debug(bambloo_uart_t * uart) {
-  UNUSED(uart);
-}
+//void uart_debug(bambloo_uart_t * uart) {
+//  UNUSED(uart);
+//}
 
 void uart_init(bambloo_uart_t *uart) {
   uart->last_dma = 0;
