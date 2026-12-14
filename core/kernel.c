@@ -9,19 +9,11 @@
 #include "mode.h"
 #include "param.h"
 
-//static void kernel_task_3s(void *user_data)
-//{
-//  UNUSED(user_data);
-//  DJSD = !DJSD;
-//}
-
  void mode_setup_init(int, int);
  void mode_setup_key(int, int);
- // void mode_setup_tick();
 
  void mode_main_init(int, int);
  void mode_main_key(int, int);
-// void mode_main_tick();
 
  void mode_countdown_init(int, int);
  void mode_countdown_key(int, int);
@@ -32,11 +24,10 @@ void kernel_init() {
 	
 	task_init();
   gsm_init();
-//  task_add(1000, 1000, kernel_task_3s, 0);
 	
 	mode_setup(MODE_SETUP, mode_setup_key, mode_setup_init, NULL);
 	mode_setup(MODE_MAIN, mode_main_key, mode_main_init, NULL);
-//	mode_setup(MODE_COUNTDOWN, mode_countdown_key, mode_countdown_init, NULL);
+	mode_setup(MODE_COUNTDOWN, mode_countdown_key, mode_countdown_init, NULL);
 	
 	mode_switch(MODE_SETUP, 0);
 //	

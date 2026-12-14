@@ -422,11 +422,6 @@
               <FilePath>.\app\detect.c</FilePath>
             </File>
             <File>
-              <FileName>display.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>.\app\display.c</FilePath>
-            </File>
-            <File>
               <FileName>relay.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\app\relay.c</FilePath>
@@ -490,6 +485,11 @@
               <FileName>key.c</FileName>
               <FileType>1</FileType>
               <FilePath>.\drivers\key.c</FilePath>
+            </File>
+            <File>
+              <FileName>display.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>.\app\display.c</FilePath>
             </File>
           </Files>
         </Group>

@@ -164,6 +164,7 @@ static void detector(void *param) {
   if (GZD) {
     return;
   }
+	
   if (sample_cnt < (DETECT_STATIC_CNT * 3)) {
     sample_cnt += 1;
   } else {

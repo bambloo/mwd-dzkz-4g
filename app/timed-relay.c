@@ -59,8 +59,12 @@ void timed_relay_start() {
 //    return;
 //  }
 //  operation_timeout = set_timeout(1000, operation_callback, NULL);
-//	
+//
 	if (relay_closed()) {
+		return;
+	}
+	if (!AQXD) {
+		AQXD = 1;
 		return;
 	}
 	if (counter != 0) {

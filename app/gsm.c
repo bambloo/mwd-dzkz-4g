@@ -156,25 +156,14 @@ static void on_at_pair() {
 			stop_heartbeat();
 		}
 	}
-//	else if (key == *(uint32_t*)"CPIN"){
-//	}
-//	else if (key == *(uint32_t*)"CSQ"){
-//	}
-//	else if (key == *(uint32_t*)"CERE"){
-//		if (at_pair.value[1] != '1') {
-//				connected = 0;
-//				task_add(3000, 0, gsm_timed_reconnect, 0);
-//		}
-//	}
+	else if (key == *(uint32_t*)"MIPS"){
+		task_refresh(gsm_heartbeat_timeout);
+	}
 	else if (key == *(uint32_t*)"MIPC"){
 		if (((uint32_t*)at_pair.key + 1) == *(uint32_t*)"LOSE") {
-//			connected = 0;
-//			task_add(3000, 0, gsm_timed_reconnect, 0);
 			stop_heartbeat();
 		}
 	}
-//	else if (key == *(uint32_t*)"MIPS"){
-//	}
 	else if (key == *(uint32_t*)"MIPU"){
 		val = *(uint32_t*)(at_pair.value + 2);
 		if (val == *(uint32_t*)"disc") {
@@ -195,12 +184,6 @@ static void on_at_pair() {
 	} else if (key == *(uint32_t*)"CME ") {
 		at_complete(GSM_AT_ERROR);
 	}
-//	else if (key == *(uint32_t*)"CEDR") {
-//	}
-//	else if (key == *(uint32_t*)"CTZE") {
-//	}
-//	else if (key == *(uint32_t*)"MATR") {
-//	}
 }
 
 static void byte_callback(uint8_t byte) {
