@@ -148,7 +148,7 @@ static void on_command() {
 			break;
 		}
 		if (rx_command[2] == '0') {
-			timed_relay_stop(0);
+			timed_relay_stop(1);
 		} else if (rx_command[2] == '1') {
 			for (index = 4; index < rx_length; index++) {
 				if (rx_command[index] < '0' || rx_command[index] > '9') {

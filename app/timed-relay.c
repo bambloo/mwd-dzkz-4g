@@ -25,9 +25,12 @@ void timed_relay_stop(uint8_t clear) {
 //  }
 //  operation_timeout = set_timeout(1000, operation_callback, NULL);
 //	
-	 if (clear) {
-    AQXD = 1;
-    global_error = 0;
+	if (clear) {
+		if (!AQXD || global_error) {
+			AQXD = 1;
+			global_error = 0;
+			return;
+		}
   }
 	if (counting_timer_interval) {
 		task_remove(counting_timer_interval);
@@ -74,7 +77,12 @@ void timed_relay_start() {
 }
 
 void timed_relay_start_remote(uint16_t minutes) {
-	if (minutes > 999 || global_error || !AQXD) {
+	if (minutes > 999) {
+		return;
+	}
+	if (!AQXD || global_error) {
+		global_error = 0;
+		AQXD = 1;
 		return;
 	}
 	if (counting_timer_interval) {
