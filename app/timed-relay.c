@@ -80,7 +80,7 @@ void timed_relay_start_remote(uint16_t minutes) {
 	if (minutes > 999) {
 		return;
 	}
-	if (!AQXD || global_error) {
+	if ((!AQXD || global_error) && !minutes) {
 		global_error = 0;
 		AQXD = 1;
 		return;

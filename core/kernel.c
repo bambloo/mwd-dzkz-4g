@@ -23,6 +23,7 @@ void kernel_init() {
 	P_SW2 |= 0x80;
 	
 	task_init();
+	param_load();
   gsm_init();
 	
 	mode_setup(MODE_SETUP, mode_setup_key, mode_setup_init, NULL);
@@ -31,7 +32,6 @@ void kernel_init() {
 	
 	mode_switch(MODE_SETUP, 0);
 	
-	param_load();
 	remote_init();
 }
 

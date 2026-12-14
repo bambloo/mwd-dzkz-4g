@@ -20,8 +20,13 @@ task_handle_t task_add(short delay, short slice, task_routine_t routine, void *u
 }
 void task_remove(task_handle_t handle) { UNUSED(handle); }
 void task_refresh(task_handle_t handle) { UNUSED(handle); }
-void eeprom_read(char *dst, unsigned int src, unsigned int number) { UNUSED(dst); UNUSED(src); UNUSED(number); }
-void eeprom_write(unsigned int dst, char *src, unsigned int number) { UNUSED(dst); UNUSED(src); UNUSED(number); id_writes++; }
+static char saved_id[PARAM_GSM_ID_LENGTH + 1];
+void param_set_gsm_id(const char *id) {
+  memcpy(saved_id, id, PARAM_GSM_ID_LENGTH);
+  saved_id[PARAM_GSM_ID_LENGTH] = 0;
+  id_writes++;
+}
+const char *param_get_gsm_id(void) { return saved_id; }
 uint8_t relay_closed(void) { return 0; }
 int32_t detect_get_variance(uint8_t channel) { UNUSED(channel); return 0; }
 uint16_t timed_relay_remaining_seconds(void) { return 0; }
@@ -33,6 +38,19 @@ static void feed(const char *data) {
 }
 
 int main(int argc, char **argv) {
+  if (argc == 2 && strcmp(argv[1], "--id") == 0) {
+    feed("i,01234567");
+    assert(id_writes == 0);
+    feed("89abcdef#");
+    assert(id_writes == 1 && strcmp(param_get_gsm_id(), "0123456789abcdef") == 0);
+    assert(at_send_buff[2].len == 19);
+    assert(memcmp(at_send_buff[2].buff, "i,0123456789abcdef#", 19) == 0);
+    feed("i,short#i,0123456789abcdef0#");
+    assert(id_writes == 1);
+    puts("GSM ID receive tests passed");
+    return 0;
+  }
+
   gsm_status_interval = &stop_count;
   feed("d,");
   feed("1,9");
@@ -61,7 +79,7 @@ int main(int argc, char **argv) {
 
   feed("i,01234567");
   feed("89abcdef#");
-  assert(id_writes == 1 && memcmp(gsm_id.id, "0123456789abcdef", 17) == 0);
+  assert(id_writes == 1 && memcmp(param_get_gsm_id(), "0123456789abcdef", 17) == 0);
   feed("i,0123456789abcdeg#i,0123456789abcdef0#");
   assert(id_writes == 1);
   feed("01234567890123456789d,1#d,1#");

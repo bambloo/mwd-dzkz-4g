@@ -228,13 +228,10 @@ class MobileService implements MobileRequestHandler {
             name: name.trim(),
             location: location.trim(),
         };
-        return this.manager.addRecord(record).then(
-            () => success(this.snapshot(record)),
-            (error: any) => {
-                if (error.code === "ER_DUP_ENTRY")
-                    return failure("Device already bound");
-                throw error;
-            },
+        return this.manager.addRecord(record).then((added) =>
+            added
+                ? success(this.snapshot(record))
+                : failure("Device already bound"),
         );
     }
 

@@ -5,7 +5,7 @@ import type { Pool } from "mariadb";
 
 export type DeviceRecord = {
     deviceId: string;
-    ownerId: string;
+    ownerId: string | null;
     name: string;
     location: string;
 };
@@ -78,9 +78,12 @@ export class Device {
         if (id == "unknown") {
             this.device_info.id = randomBytes(8).toString("hex");
             this.socket?.write(`i,${this.device_info.id}#`);
-        } else {
-            this.device_info.id = id;
+        } else if (typeof id === "string" && /^[0-9a-f]{16}$/i.test(id)) {
+            this.device_info.id = id.toLowerCase();
             DeviceManager.instance.registerDevice(this);
+        } else {
+            console.error("Invalid device ID:", id);
+            this.socket?.destroy();
         }
     }
 
@@ -184,13 +187,29 @@ export class DeviceManager extends EventEmitter {
             .then(() =>
                 database.query(`CREATE TABLE IF NOT EXISTS devices (
           deviceId CHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
-          ownerId CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+          ownerId CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,
           name VARCHAR(64) NOT NULL,
           location VARCHAR(128) NOT NULL,
           INDEX devices_owner_idx (ownerId),
           CONSTRAINT devices_owner_fk FOREIGN KEY (ownerId) REFERENCES users(id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`),
             )
+            .then(() =>
+                database.query(
+                    `SELECT IS_NULLABLE AS isNullable FROM information_schema.COLUMNS
+                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'devices' AND COLUMN_NAME = 'ownerId'`,
+                ),
+            )
+            .then((columns: { isNullable: string }[]) => {
+                if (columns.length !== 1)
+                    throw new Error("Cannot determine devices.ownerId schema");
+                if (columns[0].isNullable === "NO")
+                    return database.query(
+                        "ALTER TABLE devices MODIFY ownerId CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL",
+                    );
+                if (columns[0].isNullable !== "YES")
+                    throw new Error("Unexpected devices.ownerId nullability");
+            })
             .then(() => {
                 this.database = database;
             });
@@ -240,20 +259,26 @@ export class DeviceManager extends EventEmitter {
         );
     }
 
-    addRecord(record: DeviceRecord): Promise<void> {
+    private ensureRecord(deviceId: string): Promise<void> {
         return Promise.resolve()
             .then(() =>
                 this.getDatabase().query(
-                    "INSERT INTO devices (deviceId, ownerId, name, location) VALUES (?, ?, ?, ?)",
-                    [
-                        record.deviceId,
-                        record.ownerId,
-                        record.name,
-                        record.location,
-                    ],
+                    "INSERT INTO devices (deviceId, ownerId, name, location) VALUES (?, NULL, '', '') ON DUPLICATE KEY UPDATE deviceId = VALUES(deviceId)",
+                    [deviceId],
                 ),
             )
             .then(() => undefined);
+    }
+
+    addRecord(record: DeviceRecord & { ownerId: string }): Promise<boolean> {
+        return this.ensureRecord(record.deviceId)
+            .then(() =>
+                this.getDatabase().query(
+                    "UPDATE devices SET name = ?, location = ?, ownerId = ? WHERE deviceId = ? AND ownerId IS NULL",
+                    [record.name, record.location, record.ownerId, record.deviceId],
+                ),
+            )
+            .then((result) => !!result.affectedRows);
     }
 
     updateRecord(
@@ -276,7 +301,7 @@ export class DeviceManager extends EventEmitter {
         return Promise.resolve()
             .then(() =>
                 this.getDatabase().query(
-                    "DELETE FROM devices WHERE ownerId = ? AND deviceId = ?",
+                    "UPDATE devices SET ownerId = NULL, name = '', location = '' WHERE ownerId = ? AND deviceId = ?",
                     [ownerId, deviceId],
                 ),
             )
@@ -290,13 +315,21 @@ export class DeviceManager extends EventEmitter {
     registerDevice(device: Device) {
         this.unregistered_devices.delete(device);
         const existingDevice = this.device_map.get(device.device_info.id);
+        if (existingDevice === device) return;
         if (existingDevice) {
             existingDevice.socket?.destroy();
             device.device_info = existingDevice.device_info;
-            this.device_map.set(device.device_info.id, device);
-        } else {
-            this.device_map.set(device.device_info.id, device);
         }
-        this.emit("online", device);
+        this.device_map.set(device.device_info.id, device);
+        void this.ensureRecord(device.device_info.id).then(
+            () => {
+                if (this.device_map.get(device.device_info.id) === device)
+                    this.emit("online", device);
+            },
+            (error) => {
+                console.error("Device registration failed:", error);
+                device.socket?.destroy();
+            },
+        );
     }
 }

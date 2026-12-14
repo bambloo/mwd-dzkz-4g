@@ -6,10 +6,6 @@ import { startMobileServer } from "./mobile.ts";
 const host = "0.0.0.0";
 const port = 19980;
 
-startMobileServer().catch((error) =>
-    console.error("Mobile API startup failed:", error),
-);
-
 const server = createServer((socket) => {
     DeviceManager.instance.onConnection(socket);
 });
@@ -19,9 +15,16 @@ server.on("error", (error: Error) => {
     process.exitCode = 1;
 });
 
-server.listen(port, host, () => {
-    console.log(`TCP server listening on ${host}:${port}`);
-});
+startMobileServer()
+    .then(() => {
+        server.listen(port, host, () => {
+            console.log(`TCP server listening on ${host}:${port}`);
+        });
+    })
+    .catch((error) => {
+        console.error("Mobile API startup failed:", error);
+        process.exitCode = 1;
+    });
 
 const commands = createInterface({ input: process.stdin });
 const usage = "Commands: start <device-id> [minutes 1-999], stop <device-id>";

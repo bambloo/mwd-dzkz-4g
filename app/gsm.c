@@ -4,7 +4,6 @@
 
 #include "task.h"
 #include "uart.h"
-#include "eeprom.h"
 #include "detect.h"
 #include "param.h"
 #include "relay.h"
@@ -30,11 +29,6 @@ typedef enum {
 	GSM_SBUF_SEND,
 } gsm_sbuf_state_t;
 
-typedef struct {
-	unsigned char id[17];
-} gsm_id_t;
-
-gsm_id_t gsm_id;
 gsm_at_pair_t at_pair;
 gsm_at_response_t completed;
 
@@ -135,12 +129,9 @@ static void on_command() {
 		if (rx_length != 18 || rx_command[1] != ',') {
 			return;
 		}
-		memcpy(gsm_id.id, rx_command + 2, 16);
-		gsm_id.id[16] = 0;
+		param_set_gsm_id(rx_command + 2);
 		
-		eeprom_write(0, (char*)&gsm_id, sizeof(gsm_id));
-		
-		sprintf(str_buf, "i,%s#", gsm_id.id);
+		sprintf(str_buf, "i,%s#", param_get_gsm_id());
 		gsm_send_data(str_buf, 19);
 		break;
 	case 'd':
@@ -194,10 +185,10 @@ static void on_at_pair() {
 	if (key == *(uint32_t*)"MIPO") {
 		val = *(uint32_t*)(at_pair.value + 1);
 		if (val == *(uint32_t*)"0,0" || val == *(uint32_t*)"0,80") {
-			if (gsm_id.id[0] == 0xFF) {
+			if ((uint8_t)param_get_gsm_id()[0] == 0xFF) {
 				gsm_send_data("i,unknown#", 10);
 			} else {
-				sprintf(str_buf, "i,%s#", gsm_id.id);
+				sprintf(str_buf, "i,%s#", param_get_gsm_id());
 				gsm_send_data(str_buf, 19);
 			}
 			start_heartbeat();
@@ -417,7 +408,6 @@ static void gsm_send_data(const char *buff, uint16_t length) {
 
 void gsm_init(void)
 {
-	eeprom_read((char*)&gsm_id, 0, sizeof(gsm_id));
 	uart_init(&global_uart);
 	uart_set_callback(&global_uart, byte_callback);
 	gsm_do_connect();	
