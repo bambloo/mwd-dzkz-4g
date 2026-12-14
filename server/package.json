@@ -13,6 +13,6 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "mongodb": "^7.10.0"
+    "mariadb": "^3.4.5"
   }
 }

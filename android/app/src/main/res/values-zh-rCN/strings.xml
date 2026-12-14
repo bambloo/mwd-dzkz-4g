@@ -7,6 +7,8 @@
     <string name="server_settings">服务器设置</string>
     <string name="reset_server">恢复默认服务器</string>
     <string name="username">用户名</string>
+    <string name="username_format_error">请输入 3–32 位字母、数字或下划线</string>
+    <string name="password_format_error">请输入 8–128 位字符</string>
     <string name="password_hint">密码（至少 8 位）</string>
     <string name="login">登录</string>
     <string name="register">注册</string>

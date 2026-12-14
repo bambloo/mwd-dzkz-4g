@@ -61,6 +61,22 @@ public class LoginFragment extends Fragment {
     private void authenticate(EditText server, EditText username, EditText password, boolean register) {
         MainActivity activity = (MainActivity) getActivity();
         if (activity == null) return;
+        String usernameValue = username.getText().toString().trim();
+        String passwordValue = password.getText().toString();
+        boolean valid = true;
+        if (!usernameValue.matches("[a-zA-Z0-9_]{3,32}")) {
+            username.setError(getString(R.string.username_format_error));
+            valid = false;
+        } else {
+            username.setError(null);
+        }
+        if (passwordValue.length() < 8 || passwordValue.length() > 128) {
+            password.setError(getString(R.string.password_format_error));
+            valid = false;
+        } else {
+            password.setError(null);
+        }
+        if (!valid) return;
         String address = server.getText().toString().trim();
         try {
             URI uri = URI.create(address);
@@ -69,7 +85,7 @@ public class LoginFragment extends Fragment {
                 return;
             }
             activity.getSharedPreferences("settings", 0).edit().putString("server_address", address).apply();
-            JSONObject body = new JSONObject().put("username", username.getText().toString().trim()).put("password", password.getText().toString());
+            JSONObject body = new JSONObject().put("username", usernameValue).put("password", passwordValue);
             Api candidate = new Api(address);
             activity.execute(() -> {
                 if (register) candidate.request("register", body);

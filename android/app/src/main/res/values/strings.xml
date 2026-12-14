@@ -7,6 +7,8 @@
     <string name="server_settings">Server settings</string>
     <string name="reset_server">Use default server</string>
     <string name="username">Username</string>
+    <string name="username_format_error">Use 3–32 letters, numbers, or underscores</string>
+    <string name="password_format_error">Use 8–128 characters</string>
     <string name="password_hint">Password (at least 8 characters)</string>
     <string name="login">Sign in</string>
     <string name="register">Register</string>
