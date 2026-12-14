@@ -8,6 +8,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.PopupMenu;
 
 import com.mwd.android.dzkz.databinding.ActivityDevicesBinding;
 import com.mwd.android.dzkz.databinding.DialogDeviceBinding;
@@ -19,33 +20,67 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class HomeFragment extends Fragment {
+    private static final String EXPANDED_DEVICES = "expanded_devices";
     private ActivityDevicesBinding binding;
     private final Map<String, JSONObject> devices = new LinkedHashMap<>();
     private final List<String> deviceIds = new ArrayList<>();
     private final Map<String, Integer> devicePositions = new HashMap<>();
+    private final Set<String> expandedDevices = new HashSet<>();
     private DeviceAdapter deviceAdapter;
     private Api api;
+    private Api.Listener deviceListener;
     private boolean foreground;
     private boolean connected;
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        Bundle saved = state != null ? state : getArguments();
+        if (saved != null) {
+            ArrayList<String> expanded = saved.getStringArrayList(EXPANDED_DEVICES);
+            if (expanded != null) expandedDevices.addAll(expanded);
+        }
+    }
+
+    Bundle getUiState() {
+        Bundle state = new Bundle();
+        state.putStringArrayList(EXPANDED_DEVICES, new ArrayList<>(expandedDevices));
+        return state;
+    }
+
+    @Override public void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putStringArrayList(EXPANDED_DEVICES, new ArrayList<>(expandedDevices));
+    }
 
     @Override public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle state) {
         binding = ActivityDevicesBinding.inflate(inflater, container, false);
         MainActivity activity = (MainActivity) getActivity();
         api = activity.getApi();
-        activity.setupLanguageSelector(binding.languageSelector);
-        binding.logout.setOnClickListener(view -> activity.logout());
+        binding.mainMenu.setOnClickListener(view -> {
+            PopupMenu menu = new PopupMenu(activity, view);
+            menu.getMenu().add(R.string.language).setOnMenuItemClickListener(item -> {
+                activity.showLanguageDialog();
+                return true;
+            });
+            menu.getMenu().add(R.string.logout).setOnMenuItemClickListener(item -> {
+                activity.logout();
+                return true;
+            });
+            menu.show();
+        });
         binding.addDevice.setOnClickListener(view -> editDevice(null));
         binding.refresh.setOnClickListener(view -> refresh());
         deviceAdapter = new DeviceAdapter();
         binding.deviceList.setAdapter(deviceAdapter);
         updateConnection();
         renderDevices();
-        startListener();
         return binding.getRoot();
     }
 
@@ -53,17 +88,22 @@ public class HomeFragment extends Fragment {
         super.onStart();
         foreground = true;
         if (deviceAdapter != null) deviceAdapter.notifyDataSetChanged();
+        startListener();
         refresh();
     }
 
     @Override public void onStop() {
         foreground = false;
+        MainActivity activity = (MainActivity) getActivity();
+        if (activity != null && activity.getApi() == api && api != null && deviceListener != null)
+            api.stopListening(deviceListener);
+        deviceListener = null;
+        connected = false;
+        updateConnection();
         super.onStop();
     }
 
     @Override public void onDestroyView() {
-        MainActivity activity = (MainActivity) getActivity();
-        if (activity != null && activity.getApi() == api && api != null) api.stopListening();
         binding = null;
         deviceAdapter = null;
         super.onDestroyView();
@@ -85,6 +125,7 @@ public class HomeFragment extends Fragment {
                 JSONObject device = list.getJSONObject(index);
                 devices.put(device.getString("deviceId"), device);
             }
+            expandedDevices.retainAll(devices.keySet());
             renderDevices();
         });
     }
@@ -93,10 +134,10 @@ public class HomeFragment extends Fragment {
         MainActivity activity = (MainActivity) getActivity();
         Api current = api;
         if (activity == null || current == null) return;
-        current.listen(new Api.Listener() {
+        deviceListener = new Api.Listener() {
             @Override public void onDevice(JSONObject device) {
                 activity.runOnUiThread(() -> {
-                    if (!active(activity, current)) return;
+                    if (!active(activity, current) || deviceListener != this) return;
                     String id = device.optString("deviceId");
                     if (devices.containsKey(id)) {
                         devices.put(id, device);
@@ -106,7 +147,7 @@ public class HomeFragment extends Fragment {
             }
             @Override public void onConnection(boolean value) {
                 activity.runOnUiThread(() -> {
-                    if (!active(activity, current)) return;
+                    if (!active(activity, current) || deviceListener != this) return;
                     connected = value;
                     updateConnection();
                     if (connected && foreground) refresh();
@@ -114,11 +155,12 @@ public class HomeFragment extends Fragment {
             }
             @Override public void onSessionExpired() {
                 activity.runOnUiThread(() -> {
-                    if (!active(activity, current)) return;
+                    if (!active(activity, current) || deviceListener != this) return;
                     activity.sessionExpired();
                 });
             }
-        });
+        };
+        current.listen(deviceListener);
     }
 
     private void updateConnection() {
@@ -177,10 +219,32 @@ public class HomeFragment extends Fragment {
             item.deviceOnline.setText(online ? R.string.online : R.string.offline);
             item.deviceOnline.setTextColor(getResources().getColor(online ? R.color.accent : R.color.warning, null));
             item.deviceIdentity.setText(id + (device.optString("location").isEmpty() ? "" : "  |  " + device.optString("location")));
-            String detail = status == null ? getString(R.string.waiting_status) :
-                getString(R.string.device_detail, getString(status.optBoolean("running") ? R.string.running : R.string.stopped),
-                    status.optInt("voltage"), status.optInt("current"), status.optInt("error"), status.optInt("remainingSeconds"));
-            item.deviceStatus.setText(detail);
+            String unavailable = getString(R.string.metric_unavailable);
+            item.voltageValue.setText(status == null ? unavailable :
+                getString(R.string.voltage_value, status.optInt("voltage")));
+            item.currentValue.setText(status == null ? unavailable :
+                getString(R.string.current_value, status.optInt("current")));
+            int remainingSeconds = status == null ? 0 : status.optInt("remainingSeconds");
+            item.countdownValue.setText(status == null ? unavailable :
+                status.optBoolean("running") && remainingSeconds > 0 ?
+                    getString(R.string.countdown_value, remainingSeconds / 60, remainingSeconds % 60) :
+                    getString(R.string.countdown_inactive));
+            item.waitingStatus.setVisibility(status == null ? View.VISIBLE : View.GONE);
+            item.deviceStatus.setVisibility(status == null ? View.GONE : View.VISIBLE);
+            if (status != null) {
+                item.deviceStatus.setText(getString(R.string.device_state_error,
+                    getString(status.optBoolean("running") ? R.string.running : R.string.stopped), status.optInt("error")));
+            }
+            boolean expanded = expandedDevices.contains(id);
+            item.deviceDetails.setVisibility(expanded ? View.VISIBLE : View.GONE);
+            String detailsAction = getString(expanded ? R.string.hide_device_details : R.string.show_device_details);
+            item.deviceDetailsToggle.setContentDescription(detailsAction);
+            item.deviceDetailsToggle.setTooltipText(detailsAction);
+            item.deviceDetailsToggle.setRotation(expanded ? 180f : 0f);
+            item.deviceDetailsToggle.setOnClickListener(view -> {
+                if (!expandedDevices.remove(id)) expandedDevices.add(id);
+                bindDevice(item, device);
+            });
             item.start.setOnClickListener(view -> control(id, "start", 0));
             item.timed.setOnClickListener(view -> timedStart(id));
             item.stop.setOnClickListener(view -> control(id, "stop", 0));

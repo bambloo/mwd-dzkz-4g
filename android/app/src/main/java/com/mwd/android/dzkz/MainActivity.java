@@ -1,6 +1,7 @@
 package com.mwd.android.dzkz;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Fragment;
 import android.content.Context;
 import android.content.res.Configuration;
@@ -35,33 +36,50 @@ public class MainActivity extends Activity {
     }
 
     void setupLanguageSelector(Spinner selector) {
-        String selected = getSharedPreferences("settings", MODE_PRIVATE).getString("language", "");
-        int index = 0;
-        for (int position = 0; position < LANGUAGES.length; position++) {
-            if (LANGUAGES[position].equals(selected)) index = position;
-        }
-        selector.setSelection(index);
+        selector.setSelection(languageIndex());
         selector.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                String language = LANGUAGES[position];
-                if (language.equals(getSharedPreferences("settings", MODE_PRIVATE).getString("language", ""))) return;
-                getSharedPreferences("settings", MODE_PRIVATE).edit().putString("language", language).apply();
-                Configuration config = new Configuration(getResources().getConfiguration());
-                config.setLocales(language.isEmpty() ? Resources.getSystem().getConfiguration().getLocales() :
-                    new android.os.LocaleList(Locale.forLanguageTag(language)));
-                getResources().updateConfiguration(config, getResources().getDisplayMetrics());
-                Fragment current = getFragmentManager().findFragmentById(R.id.fragment_container);
-                Fragment replacement;
-                if (current instanceof LoginFragment) {
-                    replacement = new LoginFragment();
-                    replacement.setArguments(((LoginFragment) current).getInputs());
-                } else if (current instanceof HomeFragment) {
-                    replacement = new HomeFragment();
-                } else return;
-                getFragmentManager().beginTransaction().replace(R.id.fragment_container, replacement).commit();
+                setLanguage(position);
             }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
+    }
+
+    private int languageIndex() {
+        String selected = getSharedPreferences("settings", MODE_PRIVATE).getString("language", "");
+        for (int position = 0; position < LANGUAGES.length; position++) {
+            if (LANGUAGES[position].equals(selected)) return position;
+        }
+        return 0;
+    }
+
+    void showLanguageDialog() {
+        new AlertDialog.Builder(this).setTitle(R.string.language)
+            .setSingleChoiceItems(R.array.language_options, languageIndex(), (dialog, position) -> {
+                dialog.dismiss();
+                setLanguage(position);
+            })
+            .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void setLanguage(int position) {
+        String language = LANGUAGES[position];
+        if (language.equals(getSharedPreferences("settings", MODE_PRIVATE).getString("language", ""))) return;
+        getSharedPreferences("settings", MODE_PRIVATE).edit().putString("language", language).apply();
+        Configuration config = new Configuration(getResources().getConfiguration());
+        config.setLocales(language.isEmpty() ? Resources.getSystem().getConfiguration().getLocales() :
+            new android.os.LocaleList(Locale.forLanguageTag(language)));
+        getResources().updateConfiguration(config, getResources().getDisplayMetrics());
+        Fragment current = getFragmentManager().findFragmentById(R.id.fragment_container);
+        Fragment replacement;
+        if (current instanceof LoginFragment) {
+            replacement = new LoginFragment();
+            replacement.setArguments(((LoginFragment) current).getInputs());
+        } else if (current instanceof HomeFragment) {
+            replacement = new HomeFragment();
+            replacement.setArguments(((HomeFragment) current).getUiState());
+        } else return;
+        getFragmentManager().beginTransaction().replace(R.id.fragment_container, replacement).commit();
     }
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);

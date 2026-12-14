@@ -155,7 +155,8 @@ final class Api {
     }
 
     synchronized void listen(Listener callback) {
-        if (listenerThread != null || token == null) return;
+        if (token == null) return;
+        if (listenerThread != null) stopListening();
         listener = callback;
         Thread thread = new Thread(() -> {
             while (Thread.currentThread() == listenerThread) {
@@ -186,6 +187,10 @@ final class Api {
         }, "tcp-reconnect");
         listenerThread = thread;
         thread.start();
+    }
+
+    synchronized void stopListening(Listener callback) {
+        if (listener == callback) stopListening();
     }
 
     synchronized void stopListening() {

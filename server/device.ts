@@ -176,7 +176,7 @@ export class Device {
                     clearTimeout(this.heartbeatTimer);
                     this.heartbeatTimer = undefined;
                 },
-                2 * 60 * 1000,
+                30 * 1000,
             );
         }
     }

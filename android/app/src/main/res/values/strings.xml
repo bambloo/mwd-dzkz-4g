@@ -14,6 +14,7 @@
     <string name="register">Register</string>
     <string name="language">Language</string>
     <string name="my_devices">My devices</string>
+    <string name="main_menu">Menu</string>
     <string name="logout">Sign out</string>
     <string name="connecting">Connecting</string>
     <string name="connected">Connected</string>
@@ -39,10 +40,20 @@
     <string name="online">Online</string>
     <string name="offline">Offline</string>
     <string name="waiting_status">Waiting for device status</string>
+    <string name="voltage">Voltage</string>
+    <string name="current">Current</string>
+    <string name="countdown">Countdown</string>
+    <string name="metric_unavailable">—</string>
+    <string name="voltage_value">%1$d V</string>
+    <string name="current_value">%1$d A</string>
+    <string name="countdown_value">%1$dm %2$02ds</string>
+    <string name="countdown_inactive" translatable="false">-</string>
+    <string name="show_device_details">Show details</string>
+    <string name="hide_device_details">Hide details</string>
     <string name="running">Running</string>
     <string name="stopped">Stopped</string>
     <string name="device_name_status">%1$s  ·  %2$s</string>
-    <string name="device_detail">%1$s   Voltage %2$d   Current %3$d\nError %4$d   Remaining %5$d s</string>
+    <string name="device_state_error">%1$s   Error %2$d</string>
     <string name="invalid_server_port">Enter a TLS server address with a port</string>
     <string name="invalid_server">Enter a valid server address</string>
     <string name="invalid_device_name">Enter a valid device ID and name</string>

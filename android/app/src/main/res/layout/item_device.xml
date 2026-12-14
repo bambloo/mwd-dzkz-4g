@@ -34,96 +34,184 @@
             android:textColor="@color/accent"
             android:textSize="13sp"
             android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/edit"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/edit_device"
+            android:padding="12dp"
+            android:src="@drawable/ic_edit"
+            android:tooltipText="@string/edit_device" />
+
+        <ImageButton
+            android:id="@+id/remove"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/remove"
+            android:padding="12dp"
+            android:src="@drawable/ic_unbind"
+            android:tooltipText="@string/remove" />
+
+        <ImageButton
+            android:id="@+id/device_details_toggle"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/show_device_details"
+            android:padding="12dp"
+            android:src="@drawable/ic_expand"
+            android:tooltipText="@string/show_device_details" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/device_identity"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textColor="@color/muted"
-        android:textSize="13sp" />
-
-    <TextView
-        android:id="@+id/device_status"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
-        android:layout_marginBottom="14dp"
         android:background="@drawable/metric_surface"
-        android:lineSpacingExtra="4dp"
-        android:padding="12dp"
-        android:textColor="@color/ink"
-        android:textSize="14sp" />
+        android:orientation="vertical"
+        android:padding="12dp">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/start"
-            style="@style/PrimaryButton"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginRight="6dp"
-            android:layout_weight="1"
-            android:minWidth="0dp"
-            android:paddingLeft="2dp"
-            android:paddingRight="2dp"
-            android:text="@string/start"
-            android:textAllCaps="false" />
+            android:orientation="horizontal">
 
-        <Button
-            android:id="@+id/timed"
-            style="@style/SecondaryButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginRight="6dp"
-            android:layout_weight="1"
-            android:minWidth="0dp"
-            android:paddingLeft="2dp"
-            android:paddingRight="2dp"
-            android:text="@string/timed"
-            android:textAllCaps="false" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    style="@style/MetricLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/voltage" />
+                <TextView
+                    android:id="@+id/voltage_value"
+                    style="@style/MetricValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/metric_unavailable" />
+            </LinearLayout>
 
-        <Button
-            android:id="@+id/stop"
-            style="@style/SecondaryButton"
-            android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    style="@style/MetricLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/current" />
+                <TextView
+                    android:id="@+id/current_value"
+                    style="@style/MetricValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/metric_unavailable" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    style="@style/MetricLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/countdown" />
+                <TextView
+                    android:id="@+id/countdown_value"
+                    style="@style/MetricValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/metric_unavailable" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/waiting_status"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:minWidth="0dp"
-            android:paddingLeft="2dp"
-            android:paddingRight="2dp"
-            android:textColor="@color/warning"
-            android:text="@string/stop"
-            android:textAllCaps="false" />
+            android:layout_marginTop="8dp"
+            android:text="@string/waiting_status"
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
     </LinearLayout>
 
     <LinearLayout
+        android:id="@+id/device_details"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:visibility="gone">
 
-        <Button
-            android:id="@+id/edit"
-            style="@style/SecondaryButton"
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/device_identity"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginRight="8dp"
-            android:layout_weight="1"
-            android:text="@string/edit"
-            android:textAllCaps="false" />
+            android:layout_marginTop="12dp"
+            android:textColor="@color/muted"
+            android:textSize="13sp" />
 
-        <Button
-            android:id="@+id/remove"
-            style="@style/SecondaryButton"
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/device_status"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/remove"
-            android:textAllCaps="false" />
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="12dp"
+            android:textColor="@color/ink"
+            android:textSize="14sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/start"
+                style="@style/PrimaryButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginRight="6dp"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:paddingLeft="2dp"
+                android:paddingRight="2dp"
+                android:text="@string/start"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/timed"
+                style="@style/SecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginRight="6dp"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:paddingLeft="2dp"
+                android:paddingRight="2dp"
+                android:text="@string/timed"
+                android:textAllCaps="false" />
+
+            <Button
+                android:id="@+id/stop"
+                style="@style/SecondaryButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:paddingLeft="2dp"
+                android:paddingRight="2dp"
+                android:textColor="@color/warning"
+                android:text="@string/stop"
+                android:textAllCaps="false" />
+        </LinearLayout>
+
     </LinearLayout>
 </LinearLayout>
