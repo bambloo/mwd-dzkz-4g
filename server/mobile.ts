@@ -26,7 +26,7 @@ export function resolveTlsPaths(env: NodeJS.ProcessEnv = process.env) {
     };
 }
 
-class MobileService implements MobileRequestHandler {
+export class MobileService implements MobileRequestHandler {
     private readonly db: Pool;
     private readonly users: UserManager;
     private readonly subscriptions = new Map<MobileClient, string>();
@@ -144,6 +144,16 @@ class MobileService implements MobileRequestHandler {
                     return this.logout(token!);
                 case "subscribe":
                     return this.subscribe(client, token!);
+                case "userInfo":
+                    return this.users.getUsername(session.userId).then((username) =>
+                        username ? success({ username }) : failure("Login required", "AUTH_REQUIRED"));
+                case "changePassword":
+                    return this.users.changePassword(token!, session, body.currentPassword, body.newPassword)
+                        .then((result) => {
+                            if (result === "invalid") return failure("Invalid password");
+                            if (result === "incorrect") return failure("Incorrect current password");
+                            return success({ ok: true });
+                        });
                 case "deviceList":
                     return this.deviceList(session);
                 case "deviceAdd":

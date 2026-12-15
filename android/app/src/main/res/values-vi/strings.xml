@@ -7,6 +7,14 @@
     <string name="server_settings">Cài đặt máy chủ</string>
     <string name="reset_server">Dùng máy chủ mặc định</string>
     <string name="username">Tên người dùng</string>
+    <string name="user_info">Thông tin người dùng</string>
+    <string name="current_password">Mật khẩu hiện tại</string>
+    <string name="new_password">Mật khẩu mới (8–128 ký tự)</string>
+    <string name="confirm_password">Xác nhận mật khẩu mới</string>
+    <string name="password_mismatch">Mật khẩu không khớp</string>
+    <string name="incorrect_current_password">Mật khẩu hiện tại không đúng</string>
+    <string name="password_changed">Đã đổi mật khẩu</string>
+    <string name="back">Quay lại</string>
     <string name="username_format_error">Dùng 3–32 chữ cái, chữ số hoặc dấu gạch dưới</string>
     <string name="password_format_error">Dùng 8–128 ký tự</string>
     <string name="password_hint">Mật khẩu (ít nhất 8 ký tự)</string>

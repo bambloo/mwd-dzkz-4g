@@ -7,6 +7,14 @@
     <string name="server_settings">Server settings</string>
     <string name="reset_server">Use default server</string>
     <string name="username">Username</string>
+    <string name="user_info">User information</string>
+    <string name="current_password">Current password</string>
+    <string name="new_password">New password (8–128 characters)</string>
+    <string name="confirm_password">Confirm new password</string>
+    <string name="password_mismatch">Passwords do not match</string>
+    <string name="incorrect_current_password">Current password is incorrect</string>
+    <string name="password_changed">Password changed</string>
+    <string name="back">Back</string>
     <string name="username_format_error">Use 3–32 letters, numbers, or underscores</string>
     <string name="password_format_error">Use 8–128 characters</string>
     <string name="password_hint">Password (at least 8 characters)</string>

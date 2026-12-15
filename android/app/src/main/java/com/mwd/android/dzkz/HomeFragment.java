@@ -65,6 +65,10 @@ public class HomeFragment extends Fragment {
         api = activity.getApi();
         binding.mainMenu.setOnClickListener(view -> {
             PopupMenu menu = new PopupMenu(activity, view);
+            menu.getMenu().add(R.string.user_info).setOnMenuItemClickListener(item -> {
+                activity.showUserInfo();
+                return true;
+            });
             menu.getMenu().add(R.string.language).setOnMenuItemClickListener(item -> {
                 activity.showLanguageDialog();
                 return true;

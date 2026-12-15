@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
+import type { Pool } from "mariadb";
 import { DeviceManager } from "./device.ts";
 import { MobileServer } from "./mobile-tcp.ts";
 import type {
@@ -14,7 +15,7 @@ import type {
     MobileRequest,
     MobileRequestHandler,
 } from "./mobile-client.ts";
-import { resolveTlsPaths, startMobileServer } from "./mobile.ts";
+import { MobileService, resolveTlsPaths, startMobileServer } from "./mobile.ts";
 
 test("TLS paths default independently and allow environment overrides", () => {
     const defaultCert = fileURLToPath(new URL("./development-cert.pem", import.meta.url));
@@ -24,6 +25,52 @@ test("TLS paths default independently and allow environment overrides", () => {
     assert.deepEqual(resolveTlsPaths({ TLS_KEY: "custom-key" }), { cert: defaultCert, key: "custom-key" });
     assert.deepEqual(resolveTlsPaths({ TLS_CERT: "custom-cert", TLS_KEY: "custom-key" }), { cert: "custom-cert", key: "custom-key" });
     assert.doesNotThrow(() => createSecureContext({ cert: readFileSync(defaultCert), key: readFileSync(defaultKey) }));
+});
+
+test("user information and password commands require authentication", async () => {
+    let user: { id: string; username: string; salt: string; hash: string } | undefined;
+    const db = {
+        async query(sql: string, values: string[]) {
+            if (sql.startsWith("INSERT")) {
+                const [id, username, salt, hash] = values;
+                user = { id, username, salt, hash };
+                return {};
+            }
+            if (sql.includes("WHERE username")) return user?.username === values[0] ? [user] : [];
+            if (sql.startsWith("SELECT")) return user?.id === values[0] ? [user] : [];
+            if (sql.startsWith("UPDATE")) {
+                const [salt, hash, id, oldSalt, oldHash] = values;
+                if (!user || user.id !== id || user.salt !== oldSalt || user.hash !== oldHash)
+                    return { affectedRows: 0 };
+                user.salt = salt;
+                user.hash = hash;
+                return { affectedRows: 1 };
+            }
+            throw new Error(`Unexpected query: ${sql}`);
+        },
+    };
+    const service = new MobileService(db as unknown as Pool, "test-binding-code");
+    const client = {} as MobileClient;
+    const call = (command: string, data?: object, token?: string) =>
+        service.handle(client, { id: 1, command, data, token });
+    try {
+        assert.deepEqual(await call("userInfo"), { ok: false, error: "AUTH_REQUIRED", message: "Login required" });
+        assert.equal((await call("register", { username: "alice", password: "password123" })).ok, true);
+        const login = await call("login", { username: "alice", password: "password123" });
+        assert.equal(login.ok, true);
+        if (!login.ok) throw new Error("Login failed");
+        const token = (login.data as { token: string }).token;
+        assert.deepEqual(await call("userInfo", undefined, token), { ok: true, data: { username: "alice" } });
+        assert.deepEqual(await call("changePassword", { currentPassword: "wrongpass", newPassword: "newpassword" }, token),
+            { ok: false, error: "REQUEST_FAILED", message: "Incorrect current password" });
+        assert.deepEqual(await call("changePassword", { currentPassword: "password123", newPassword: "short" }, token),
+            { ok: false, error: "REQUEST_FAILED", message: "Invalid password" });
+        assert.equal((await call("changePassword", { currentPassword: "password123", newPassword: "newpassword" }, token)).ok, true);
+        assert.equal((await call("login", { username: "alice", password: "password123" })).ok, false);
+        assert.equal((await call("login", { username: "alice", password: "newpassword" })).ok, true);
+    } finally {
+        service.close();
+    }
 });
 
 class TestClient extends EventEmitter {
@@ -232,6 +279,26 @@ test(
                         .then((result) => {
                             bob = result.data.token;
                         })
+                        .then(() => connection.request("userInfo"))
+                        .then((result) => assert.equal(result.error, "AUTH_REQUIRED"))
+                        .then(() => connection.request("userInfo", undefined, alice))
+                        .then((result) => assert.equal(result.data.username, usernames[0]))
+                        .then(() => connection.request("changePassword", {
+                            currentPassword: "wrongpass", newPassword: "newpassword123",
+                        }, alice))
+                        .then((result) => assert.equal(result.message, "Incorrect current password"))
+                        .then(() => connection.request("changePassword", {
+                            currentPassword: "password123", newPassword: "newpassword123",
+                        }, alice))
+                        .then((result) => assert.equal(result.ok, true))
+                        .then(() => connection.request("login", {
+                            username: usernames[0], password: "password123",
+                        }))
+                        .then((result) => assert.equal(result.ok, false))
+                        .then(() => connection.request("login", {
+                            username: usernames[0], password: "newpassword123",
+                        }))
+                        .then((result) => assert.equal(result.ok, true))
                         .then(() =>
                             connection.request(
                                 "deviceAdd",

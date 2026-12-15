@@ -100,6 +100,7 @@ public class MainActivity extends Activity {
     }
 
     void execute(Work work, Done done) {
+        Api current = api;
         worker.execute(() -> {
             try {
                 String result = work.run();
@@ -107,7 +108,14 @@ public class MainActivity extends Activity {
                     try { done.accept(result); } catch (Exception error) { message(error.getMessage()); }
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> message(localizeError(error)));
+                runOnUiThread(() -> {
+                    if (current != null && api == current && error instanceof Api.ApiException &&
+                        "AUTH_REQUIRED".equals(((Api.ApiException) error).code)) {
+                        sessionExpired();
+                    } else {
+                        message(localizeError(error));
+                    }
+                });
             }
         });
     }
@@ -120,6 +128,8 @@ public class MainActivity extends Activity {
             case Api.CONNECTION_LOST: return getString(R.string.connection_lost);
             case Api.REQUEST_TIMEOUT: return getString(R.string.request_timeout);
             case "Invalid credentials": return getString(R.string.invalid_credentials);
+            case "Invalid password": return getString(R.string.password_format_error);
+            case "Incorrect current password": return getString(R.string.incorrect_current_password);
             case "Username already exists": return getString(R.string.username_exists);
             case "Login required": return getString(R.string.login_required);
             case "Invalid device information": return getString(R.string.invalid_device);
@@ -147,6 +157,22 @@ public class MainActivity extends Activity {
         if (api != null) api.stopListening();
         api = candidate;
         getFragmentManager().beginTransaction().replace(R.id.fragment_container, new HomeFragment()).commit();
+    }
+
+    void showUserInfo() {
+        getFragmentManager().beginTransaction().replace(R.id.fragment_container, new UserInfoFragment()).commit();
+    }
+
+    void showHome() {
+        getFragmentManager().beginTransaction().replace(R.id.fragment_container, new HomeFragment()).commit();
+    }
+
+    @Override public void onBackPressed() {
+        if (getFragmentManager().findFragmentById(R.id.fragment_container) instanceof UserInfoFragment) {
+            showHome();
+        } else {
+            super.onBackPressed();
+        }
     }
 
     void sessionExpired() {

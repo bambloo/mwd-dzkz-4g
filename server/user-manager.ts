@@ -25,7 +25,13 @@ export class UserManager {
                   hash CHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL
                 ) ENGINE=InnoDB`),
             )
-            .then(() => undefined);
+            .then(() => this.register("admin", "admin1234"))
+            .then((result) => {
+                if (result === "registered")
+                    console.warn("Default admin account created; change its password immediately.");
+                if (result === "invalid")
+                    throw new Error("Invalid default admin credentials");
+            });
     }
 
     private validCredentials(username: unknown, password: unknown): boolean {
@@ -100,6 +106,40 @@ export class UserManager {
                     });
                 });
         });
+    }
+
+    getUsername(userId: string): Promise<string | null> {
+        return this.db.query("SELECT username FROM users WHERE id = ?", [userId])
+            .then((users: { username: string }[]) => users[0]?.username ?? null);
+    }
+
+    changePassword(token: string, session: Session, current: unknown, next: unknown):
+        Promise<"changed" | "invalid" | "incorrect"> {
+        if (!this.validCredentials("user", current) || !this.validCredentials("user", next))
+            return Promise.resolve("invalid");
+        return this.db.query("SELECT salt, hash FROM users WHERE id = ?", [session.userId])
+            .then((users: { salt: string; hash: string }[]) => {
+                const user = users[0];
+                if (!user) return "incorrect" as const;
+                return scrypt(current as string, user.salt, 64).then((actual) => {
+                    if (!timingSafeEqual(actual as Buffer, Buffer.from(user.hash, "hex")))
+                        return "incorrect" as const;
+                    const salt = randomBytes(16).toString("hex");
+                    return scrypt(next as string, salt, 64).then((hash) =>
+                        this.db.query(
+                            "UPDATE users SET salt = ?, hash = ? WHERE id = ? AND salt = ? AND hash = ?",
+                            [salt, (hash as Buffer).toString("hex"), session.userId, user.salt, user.hash],
+                        ).then((result: { affectedRows: number }) => {
+                            if (Number(result.affectedRows) !== 1) return "incorrect" as const;
+                            for (const [otherToken, otherSession] of this.sessions) {
+                                if (otherToken !== token && otherSession.userId === session.userId)
+                                    this.sessions.delete(otherToken);
+                            }
+                            return "changed" as const;
+                        }),
+                    );
+                });
+            });
     }
 
     getSession(token: string | undefined): Session | undefined {

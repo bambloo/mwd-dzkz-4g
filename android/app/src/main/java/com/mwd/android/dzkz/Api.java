@@ -36,7 +36,7 @@ final class Api {
         Exception error;
     }
 
-    private static final class ApiException extends Exception {
+    static final class ApiException extends Exception {
         final String code;
         ApiException(String code, String message) { super(message); this.code = code; }
     }
