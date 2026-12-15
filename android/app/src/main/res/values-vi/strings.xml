@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Điều khiển thiết bị</string>
+    <string name="login_title">Đăng nhập</string>
+    <string name="server_hint">Địa chỉ máy chủ, ví dụ tls://host:19981</string>
+    <string name="server_label">Máy chủ</string>
+    <string name="server_settings">Cài đặt máy chủ</string>
+    <string name="reset_server">Dùng máy chủ mặc định</string>
+    <string name="username">Tên người dùng</string>
+    <string name="username_format_error">Dùng 3–32 chữ cái, chữ số hoặc dấu gạch dưới</string>
+    <string name="password_format_error">Dùng 8–128 ký tự</string>
+    <string name="password_hint">Mật khẩu (ít nhất 8 ký tự)</string>
+    <string name="login">Đăng nhập</string>
+    <string name="register">Đăng ký</string>
+    <string name="language">Ngôn ngữ</string>
+    <string name="my_devices">Thiết bị của tôi</string>
+    <string name="main_menu">Menu</string>
+    <string name="logout">Đăng xuất</string>
+    <string name="connecting">Đang kết nối</string>
+    <string name="connected">Đã kết nối</string>
+    <string name="reconnecting">Mất kết nối, đang kết nối lại</string>
+    <string name="add_device">Thêm thiết bị</string>
+    <string name="edit_device">Sửa thiết bị</string>
+    <string name="refresh">Làm mới</string>
+    <string name="no_devices">Không có thiết bị</string>
+    <string name="start">Khởi động</string>
+    <string name="timed">Hẹn giờ</string>
+    <string name="stop">Dừng</string>
+    <string name="edit">Sửa</string>
+    <string name="remove">Hủy liên kết</string>
+    <string name="remove_confirm">Hủy liên kết thiết bị?</string>
+    <string name="cancel">Hủy</string>
+    <string name="save">Lưu</string>
+    <string name="device_id_hint">ID thiết bị (8 chữ số)</string>
+    <string name="device_name_hint">Tên thiết bị</string>
+    <string name="location_hint">Vị trí (không bắt buộc)</string>
+    <string name="device_code_hint">Mã liên kết thiết bị</string>
+    <string name="minutes_hint">Phút (1–999)</string>
+    <string name="timed_start">Khởi động hẹn giờ</string>
+    <string name="online">Trực tuyến</string>
+    <string name="offline">Ngoại tuyến</string>
+    <string name="error_normal">Bình thường</string>
+    <string name="error_overvoltage">Quá áp</string>
+    <string name="error_undervoltage">Thấp áp</string>
+    <string name="error_unknown">Lỗi %1$d</string>
+    <string name="waiting_status">Đang chờ trạng thái thiết bị</string>
+    <string name="voltage">Điện áp</string>
+    <string name="current">Dòng điện</string>
+    <string name="countdown">Đếm ngược</string>
+    <string name="metric_unavailable">—</string>
+    <string name="voltage_value">%1$d V</string>
+    <string name="current_value">%1$d A</string>
+    <string name="countdown_value">%1$d phút %2$02d giây</string>
+    <string name="show_device_details">Hiện chi tiết</string>
+    <string name="hide_device_details">Ẩn chi tiết</string>
+    <string name="running">Đang chạy</string>
+    <string name="stopped">Đã dừng</string>
+    <string name="device_name_status">%1$s  ·  %2$s</string>
+    <string name="invalid_server_port">Nhập địa chỉ máy chủ TLS kèm cổng</string>
+    <string name="invalid_server">Nhập địa chỉ máy chủ hợp lệ</string>
+    <string name="invalid_device_name">Nhập ID và tên thiết bị hợp lệ</string>
+    <string name="invalid_device">Thông tin thiết bị không hợp lệ</string>
+    <string name="invalid_minutes">Nhập số phút từ 1 đến 999</string>
+    <string name="command_sent">Đã gửi lệnh; đang chờ trạng thái thiết bị</string>
+    <string name="invalid_command">Lệnh không hợp lệ</string>
+    <string name="session_expired">Phiên đăng nhập đã hết hạn; vui lòng đăng nhập lại</string>
+    <string name="network_error">Yêu cầu mạng thất bại</string>
+    <string name="tls_error">Xác minh TLS thất bại. Kiểm tra chứng chỉ và địa chỉ máy chủ.</string>
+    <string name="connection_lost">Mất kết nối</string>
+    <string name="request_timeout">Yêu cầu đã hết thời gian chờ</string>
+    <string name="invalid_credentials">Tên người dùng hoặc mật khẩu không hợp lệ</string>
+    <string name="username_exists">Tên người dùng đã tồn tại</string>
+    <string name="login_required">Vui lòng đăng nhập</string>
+    <string name="invalid_binding_code">Mã liên kết không hợp lệ</string>
+    <string name="device_bound">Thiết bị đã được liên kết</string>
+    <string name="invalid_device_id">ID thiết bị không hợp lệ</string>
+    <string name="device_not_found">Không tìm thấy thiết bị</string>
+    <string name="device_offline">Thiết bị đang ngoại tuyến</string>
+    <string name="already_subscribed">Đã đăng ký theo dõi</string>
+    <string-array name="language_options">
+        <item>Mặc định hệ thống</item>
+        <item>简体中文</item>
+        <item>English</item>
+        <item>Tiếng Việt</item>
+    </string-array>
+</resources>

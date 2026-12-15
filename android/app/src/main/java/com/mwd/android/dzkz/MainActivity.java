@@ -23,7 +23,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private final ExecutorService worker = Executors.newFixedThreadPool(3);
     private Api api;
-    private static final String[] LANGUAGES = { "", "zh-CN", "en" };
+    private static final String[] LANGUAGES = { "", "zh-CN", "en", "vi" };
 
     interface Work { String run() throws Exception; }
     interface Done { void accept(String result) throws Exception; }
