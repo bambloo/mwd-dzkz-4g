@@ -81,7 +81,9 @@ task_handle_t task_add(short delay, short slice, task_routine_t routine,
 
 void task_refresh(task_handle_t handle) {
   task_t *t = (task_t*) handle;
-  t->count = (t->type == TIMEOUT) ? t->delay : t->slice;
+	if (t) {
+		t->count = (t->type == TIMEOUT) ? t->delay : t->slice;
+	}
 }
 
 void task_remove(task_handle_t handle) {
