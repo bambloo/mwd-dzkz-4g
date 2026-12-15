@@ -16,6 +16,7 @@ import type {
     MobileRequestHandler,
 } from "./mobile-client.ts";
 import { MobileService, resolveTlsPaths, startMobileServer } from "./mobile.ts";
+import { testConnections } from "./test-connections.ts";
 
 test("TLS paths default independently and allow environment overrides", () => {
     const defaultCert = fileURLToPath(new URL("./development-cert.pem", import.meta.url));
@@ -49,7 +50,7 @@ test("user information and password commands require authentication", async () =
             throw new Error(`Unexpected query: ${sql}`);
         },
     };
-    const service = new MobileService(db as unknown as Pool, "test-binding-code");
+    const service = new MobileService(db as unknown as Pool);
     const client = {} as MobileClient;
     const call = (command: string, data?: object, token?: string) =>
         service.handle(client, { id: 1, command, data, token });
@@ -76,9 +77,12 @@ test("user information and password commands require authentication", async () =
 test("admin can control unbound devices but cannot bind or access others' devices", async () => {
     const users = new Map<string, { id: string; username: string; salt: string; hash: string }>();
     const records = new Map<string, DeviceRecord>();
-    const db = {
+    const implementation = {
         async query(sql: string, values: string[] = []) {
             if (sql.startsWith("CREATE TABLE")) return;
+            if (sql.startsWith("SELECT deviceId FROM devices WHERE pairingCode IS NULL")) return [];
+            if (sql.includes("COLUMN_NAME AS columnName"))
+                return ["pairingCode", "pairingFailures", "pairingLockedUntil"].map(columnName => ({ columnName }));
             if (sql.includes("information_schema.COLUMNS"))
                 return sql.includes("ownerId") ? [{ isNullable: "YES" }] : [{ maxLength: 8 }];
             if (sql.startsWith("INSERT INTO users")) {
@@ -92,9 +96,13 @@ test("admin can control unbound devices but cannot bind or access others' device
                 return user ? [user] : [];
             }
             if (sql.startsWith("INSERT INTO devices")) {
-                const deviceId = values[0];
-                if (!records.has(deviceId)) records.set(deviceId, { deviceId, ownerId: null, name: "", location: "" });
+                const [deviceId, pairingCode] = values;
+                if (!records.has(deviceId)) records.set(deviceId, { deviceId, ownerId: null, name: "", location: "", pairingCode });
                 return;
+            }
+            if (sql.startsWith("SELECT ownerId, pairingCode")) {
+                const record = records.get(values[0]);
+                return record ? [{ ...record, pairingFailures: 0, locked: false, expired: false }] : [];
             }
             if (sql.startsWith("SELECT deviceId")) {
                 if (sql.includes("WHERE deviceId")) {
@@ -108,21 +116,23 @@ test("admin can control unbound devices but cannot bind or access others' device
             if (sql.startsWith("UPDATE devices SET name")) {
                 const [name, location, ownerId, deviceId] = values;
                 const record = records.get(deviceId);
-                const allowed = sql.includes("AND ownerId IS NULL") ? record?.ownerId === null : record?.ownerId === ownerId;
+                const allowed = sql.includes("pairingFailures = 0") ? record?.ownerId === null : record?.ownerId === ownerId;
                 if (!record || !allowed) return { affectedRows: 0 };
-                records.set(deviceId, { deviceId, ownerId, name, location });
+                records.set(deviceId, { ...record, ownerId, name, location });
                 return { affectedRows: 1 };
             }
+            if (sql.startsWith("UPDATE devices SET pairingFailures")) return { affectedRows: 1 };
             if (sql.startsWith("UPDATE devices SET ownerId = NULL")) {
                 const [ownerId, deviceId] = values;
                 const record = records.get(deviceId);
                 if (!record || record.ownerId !== ownerId) return { affectedRows: 0 };
-                records.set(deviceId, { deviceId, ownerId: null, name: "", location: "" });
+                records.set(deviceId, { ...record, ownerId: null, name: "", location: "" });
                 return { affectedRows: 1 };
             }
             throw new Error(`Unexpected query: ${sql}`);
         },
-    } as unknown as Pool;
+    };
+    const db = { ...implementation, getConnection: testConnections(implementation.query) } as unknown as Pool;
     class Subscriber extends EventEmitter {
         messages: any[] = [];
         send(message: any) { this.messages.push(message); this.emit("message", message); }
@@ -134,7 +144,7 @@ test("admin can control unbound devices but cannot bind or access others' device
         write(message: string) { this.messages.push(message); return true; }
         destroy() { this.destroyed = true; this.emit("close"); }
     }
-    const service = new MobileService(db, "test-binding-code");
+    const service = new MobileService(db);
     const adminClient = new Subscriber();
     const userClient = new Subscriber();
     const socket = new FakeSocket();
@@ -160,8 +170,10 @@ test("admin can control unbound devices but cannot bind or access others' device
         assert.equal((await online)[0].event, "device");
         const adminList = await call(adminClient, "deviceList", undefined, admin.token);
         assert.ok(adminList.ok);
+        const code = records.get("12345678")!.pairingCode;
+        assert.match(code, /^[0-9]{4}$/);
         assert.deepEqual(adminList.data, [{
-            deviceId: "12345678", name: "", location: "", canManage: false, online: true, status: null,
+            deviceId: "12345678", name: "", location: "", pairingCode: code, canManage: false, online: true, status: null,
         }]);
         const userList = await call(userClient, "deviceList", undefined, alice.token);
         assert.ok(userList.ok);
@@ -172,12 +184,20 @@ test("admin can control unbound devices but cannot bind or access others' device
         assert.equal((await call(adminClient, "deviceControl", { ...control, action: "stop" }, admin.token)).ok, true);
         assert.deepEqual(socket.messages.slice(-3), ["d,1,0#", "d,1,5#", "d,0#"]);
         assert.equal((await call(userClient, "deviceControl", control, alice.token)).ok, false);
-        const binding = { deviceId: "12345678", name: "Pump", location: "", code: "test-binding-code" };
+        const binding = { deviceId: "12345678", name: "Pump", location: "", code };
         assert.deepEqual(await call(adminClient, "deviceAdd", binding, admin.token),
             { ok: false, error: "FORBIDDEN", message: "Administrator cannot bind devices" });
         assert.equal((await call(adminClient, "deviceUpdate", binding, admin.token)).ok, false);
         assert.equal((await call(adminClient, "deviceRemove", binding, admin.token)).ok, false);
-        assert.equal((await call(userClient, "deviceAdd", binding, alice.token)).ok, true);
+        const badCode = code === "0000" ? "0001" : "0000";
+        assert.equal((await call(userClient, "deviceAdd", { ...binding, code: badCode }, alice.token)).ok, false);
+        assert.equal((await call(userClient, "deviceAdd", { ...binding, deviceId: "99999999" }, alice.token)).ok, false);
+        const added = await call(userClient, "deviceAdd", binding, alice.token);
+        assert.ok(added.ok);
+        assert.equal("pairingCode" in (added.data as object), false);
+        const ownedList = await call(userClient, "deviceList", undefined, alice.token);
+        assert.ok(ownedList.ok);
+        assert.equal("pairingCode" in (ownedList.data as object[])[0], false);
         assert.equal(adminClient.messages.at(-1).event, "deviceListChanged");
         const claimedList = await call(adminClient, "deviceList", undefined, admin.token);
         assert.ok(claimedList.ok);
@@ -187,7 +207,9 @@ test("admin can control unbound devices but cannot bind or access others' device
         const adminMessages = adminClient.messages.length;
         const status = once(userClient, "message");
         socket.emit("data", Buffer.from("s,1,190361,65472,6,123#"));
-        assert.equal((await status)[0].event, "device");
+        const userEvent = (await status)[0];
+        assert.equal(userEvent.event, "device");
+        assert.equal("pairingCode" in userEvent.device, false);
         assert.equal(adminClient.messages.length, adminMessages);
         assert.equal((await call(userClient, "deviceRemove", binding, alice.token)).ok, true);
         assert.equal(adminClient.messages.at(-1).event, "deviceListChanged");
@@ -196,7 +218,7 @@ test("admin can control unbound devices but cannot bind or access others' device
         socket.emit("data", Buffer.from("s,0,190361,65472,0,0#"));
         assert.equal((await adminStatus)[0].event, "device");
         records.set("87654321", {
-            deviceId: "87654321", ownerId: users.get("admin")!.id, name: "Legacy", location: "",
+            deviceId: "87654321", ownerId: users.get("admin")!.id, name: "Legacy", location: "", pairingCode: "0042",
         });
         const legacyList = await call(adminClient, "deviceList", undefined, admin.token);
         assert.ok(legacyList.ok);
@@ -340,7 +362,6 @@ test(
     },
     () => {
         process.env.MARIADB_DATABASE = process.env.MARIADB_TEST_DATABASE;
-        process.env.DEVICE_CLAIM_CODE = "test-binding-code";
         class FakeSocket extends EventEmitter {
             writable = true;
             destroyed = false;
@@ -362,6 +383,7 @@ test(
             let alice: string;
             let bob: string;
             let id: string;
+            let pairingCode: string;
             const ready = server.listening
                 ? Promise.resolve()
                 : new Promise<void>((resolve) =>
@@ -371,6 +393,11 @@ test(
                 .then(() => DeviceManager.instance.allocateDeviceId())
                 .then((allocatedId) => {
                     id = allocatedId;
+                    return client.query("SELECT pairingCode FROM devices WHERE deviceId = ?", [id]);
+                })
+                .then((records: { pairingCode: string }[]) => {
+                    pairingCode = records[0].pairingCode;
+                    assert.match(pairingCode, /^[0-9]{4}$/);
                     const ca = readFileSync(
                         process.env.TLS_TEST_CA || process.env.TLS_CERT!,
                     );
@@ -453,12 +480,25 @@ test(
                                     deviceId: id,
                                     name: "Pump",
                                     location: "A",
-                                    code: "wrong",
+                                    code: pairingCode === "0000" ? "0001" : "0000",
                                 },
                                 alice,
                             ),
                         )
                         .then((result) => assert.equal(result.ok, false))
+                        .then(() => Promise.all(Array.from({ length: 4 }, () =>
+                            connection.request("deviceAdd", {
+                                deviceId: id, name: "Pump", location: "A",
+                                code: pairingCode === "0000" ? "0001" : "0000",
+                            }, alice))))
+                        .then((results) => results.forEach((result) => assert.equal(result.ok, false)))
+                        .then(() => connection.request("deviceAdd", {
+                            deviceId: id, name: "Pump", location: "A", code: pairingCode,
+                        }, alice))
+                        .then((result) => assert.equal(result.error, "RATE_LIMITED"))
+                        .then(() => client.query(
+                            "UPDATE devices SET pairingLockedUntil = DATE_SUB(CURRENT_TIMESTAMP(3), INTERVAL 1 SECOND) WHERE deviceId = ?", [id],
+                        ))
                         .then(() =>
                             connection.request(
                                 "deviceAdd",
@@ -466,7 +506,7 @@ test(
                                     deviceId: id,
                                     name: "Pump",
                                     location: "A",
-                                    code: "test-binding-code",
+                                    code: pairingCode,
                                 },
                                 alice,
                             ),

@@ -231,6 +231,9 @@ public class HomeFragment extends Fragment {
             JSONObject status = device.optJSONObject("status");
             String name = device.optString("name");
             item.deviceName.setText(name.isEmpty() ? getString(R.string.unbound_device) : name);
+            String pairingCode = device.optString("pairingCode", "");
+            item.pairingCode.setVisibility(pairingCode.isEmpty() ? View.GONE : View.VISIBLE);
+            if (!pairingCode.isEmpty()) item.pairingCode.setText(getString(R.string.pairing_code, pairingCode));
             item.deviceOnline.setText(online ? R.string.online : R.string.offline);
             item.deviceOnline.setTextColor(getResources().getColor(online ? R.color.accent : R.color.warning, null));
             Object errorValue = status == null ? null : status.opt("error");
@@ -307,6 +310,10 @@ public class HomeFragment extends Fragment {
             String label = fields.deviceNameInput.getText().toString().trim();
             if (label.isEmpty() || (adding && !deviceId.matches("[0-9]{8}"))) {
                 activity.message(getString(R.string.invalid_device_name)); return;
+            }
+            if (adding && !fields.deviceCode.getText().toString().matches("[0-9]{4}")) {
+                fields.deviceCode.setError(getString(R.string.invalid_binding_code));
+                return;
             }
             try {
                 JSONObject body = new JSONObject().put("deviceId", deviceId).put("name", label).put("location", fields.deviceLocation.getText().toString().trim());

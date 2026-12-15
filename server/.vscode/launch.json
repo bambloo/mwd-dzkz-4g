@@ -21,7 +21,6 @@
         "MARIADB_USER": "root",
         "MARIADB_PASSWORD": "${env:MARIADB_PASSWORD}",
         "MARIADB_DATABASE": "mwd_dzkz",
-        "DEVICE_CLAIM_CODE": "${env:DEVICE_CLAIM_CODE}",
         "TLS_CERT": "${workspaceFolder}/development-cert.pem",
         "TLS_KEY": "${workspaceFolder}/development-key.pem"
       },

@@ -21,7 +21,6 @@
         "MARIADB_USER": "mwd",
         "MARIADB_PASSWORD": "mwdhuang",
         "MARIADB_DATABASE": "mwd_dzkz",
-        "DEVICE_CLAIM_CODE": "abcdefghijkl",
         "TLS_CERT": "${workspaceFolder}/server/development-cert.pem",
         "TLS_KEY": "${workspaceFolder}/server/development-key.pem"
       },

@@ -21,7 +21,6 @@ MARIADB_PORT="${MARIADB_PORT:-3306}"
 MARIADB_USER="${MARIADB_USER:-mwd}"
 MARIADB_PASSWORD="${MARIADB_PASSWORD:-mwdhuang}"
 MARIADB_DATABASE="${MARIADB_DATABASE:-mwd_dzkz}"
-DEVICE_CLAIM_CODE="${DEVICE_CLAIM_CODE:-mwdhuang1234}"
 TLS_CERT="${TLS_CERT:-}"
 TLS_KEY="${TLS_KEY:-}"
 
@@ -67,22 +66,15 @@ if [[ -z "$TLS_CERT" || -z "$TLS_KEY" ]]; then
     printf 'Warning: an empty TLS_CERT or TLS_KEY uses a bundled development credential; do not use it in production.\n' >&2
 fi
 
-if [[ -z "$MARIADB_PASSWORD" || -z "$DEVICE_CLAIM_CODE" ]]; then
-    [[ -t 0 ]] || fail "Set MARIADB_PASSWORD and DEVICE_CLAIM_CODE when running non-interactively."
-    if [[ -z "$MARIADB_PASSWORD" ]]; then
-        read -r -s -p "MariaDB password: " MARIADB_PASSWORD
-        printf '\n'
-    fi
-    if [[ -z "$DEVICE_CLAIM_CODE" ]]; then
-        read -r -s -p "Device binding code (at least 12 characters): " DEVICE_CLAIM_CODE
-        printf '\n'
-    fi
+if [[ -z "$MARIADB_PASSWORD" ]]; then
+    [[ -t 0 ]] || fail "Set MARIADB_PASSWORD when running non-interactively."
+    read -r -s -p "MariaDB password: " MARIADB_PASSWORD
+    printf '\n'
 fi
 [[ -n "$MARIADB_PASSWORD" ]] || fail "MARIADB_PASSWORD must not be empty."
-[[ ${#DEVICE_CLAIM_CODE} -ge 12 ]] || fail "DEVICE_CLAIM_CODE must be at least 12 characters."
 
 for name in APP_DIR NODE_BIN SERVICE_USER MARIADB_HOST MARIADB_PORT MARIADB_USER \
-    MARIADB_PASSWORD MARIADB_DATABASE DEVICE_CLAIM_CODE TLS_CERT TLS_KEY; do
+    MARIADB_PASSWORD MARIADB_DATABASE TLS_CERT TLS_KEY; do
     value="${!name}"
     [[ "$value" != *$'\n'* && "$value" != *$'\r'* ]] || fail "$name must not contain a newline."
 done
@@ -135,7 +127,7 @@ exec_value() {
 
 {
     for name in MARIADB_HOST MARIADB_PORT MARIADB_USER MARIADB_PASSWORD \
-        MARIADB_DATABASE DEVICE_CLAIM_CODE TLS_CERT TLS_KEY; do
+        MARIADB_DATABASE TLS_CERT TLS_KEY; do
         printf '%s=' "$name"
         env_value "${!name}"
         printf '\n'

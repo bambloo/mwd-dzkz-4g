@@ -134,6 +134,7 @@ public class MainActivity extends Activity {
             case "Login required": return getString(R.string.login_required);
             case "Invalid device information": return getString(R.string.invalid_device);
             case "Invalid binding code": return getString(R.string.invalid_binding_code);
+            case "Too many binding attempts": return getString(R.string.binding_rate_limited);
             case "Administrator cannot bind devices": return getString(R.string.admin_cannot_bind);
             case "Device already bound": return getString(R.string.device_bound);
             case "Invalid device ID": return getString(R.string.invalid_device_id);

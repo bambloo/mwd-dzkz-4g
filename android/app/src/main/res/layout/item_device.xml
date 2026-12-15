@@ -88,6 +88,13 @@
                 android:textColor="@color/ink"
                 android:textSize="18sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/pairing_code"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/muted"
+                android:visibility="gone" />
         </LinearLayout>
 
         <ImageButton

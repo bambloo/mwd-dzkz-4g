@@ -73,11 +73,14 @@ export PATH="$temp_dir/bin:$PATH" FAKE_OUTPUT="$temp_dir"
 export APP_DIR="$app_dir" NODE_BIN="$temp_dir/bin/node" SERVICE_USER=serviceuser
 export TLS_CERT="$temp_dir/cert" TLS_KEY="$temp_dir/key"
 export MARIADB_HOST=127.0.0.1 MARIADB_PORT=3306 MARIADB_USER=mwd MARIADB_DATABASE=mwd_dzkz
-export MARIADB_PASSWORD='q"u\o$te%#' DEVICE_CLAIM_CODE='binding code 123'
+export MARIADB_PASSWORD='q"u\o$te%#'
 
 bash "$script" > "$temp_dir/result.log" 2>&1
 grep -Fqx 'MARIADB_PASSWORD="q\"u\\o$te%#"' "$temp_dir/output/environment"
-grep -Fqx 'DEVICE_CLAIM_CODE="binding code 123"' "$temp_dir/output/environment"
+if grep -Fq 'DEVICE_CLAIM_CODE=' "$temp_dir/output/environment"; then
+    printf 'Obsolete global binding code was generated\n' >&2
+    exit 1
+fi
 grep -Fqx 'MARIADB_HOST="127.0.0.1"' "$temp_dir/output/environment"
 grep -Fqx 'MARIADB_PORT="3306"' "$temp_dir/output/environment"
 grep -Fqx 'MARIADB_USER="mwd"' "$temp_dir/output/environment"
@@ -130,12 +133,6 @@ if MARIADB_PORT=65536 bash "$script" > "$temp_dir/result.log" 2>&1; then
     exit 1
 fi
 grep -Fq 'MARIADB_PORT must be between 1 and 65535' "$temp_dir/result.log"
-
-if DEVICE_CLAIM_CODE=short bash "$script" > "$temp_dir/result.log" 2>&1; then
-    printf 'Short binding code was accepted\n' >&2
-    exit 1
-fi
-grep -Fq 'DEVICE_CLAIM_CODE must be at least 12 characters' "$temp_dir/result.log"
 
 if SERVICE_USER=root bash "$script" > "$temp_dir/result.log" 2>&1; then
     printf 'Root service account was accepted\n' >&2

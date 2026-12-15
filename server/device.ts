@@ -1,5 +1,5 @@
 import { Socket } from "net";
-import { randomInt } from "crypto";
+import { randomInt, timingSafeEqual } from "crypto";
 import { EventEmitter } from "events";
 import type { Pool } from "mariadb";
 
@@ -8,7 +8,10 @@ export type DeviceRecord = {
     ownerId: string | null;
     name: string;
     location: string;
+    pairingCode: string;
 };
+
+const newPairingCode = () => randomInt(10_000).toString().padStart(4, "0");
 
 interface DeviceInfo {
     id: string;
@@ -213,6 +216,9 @@ export class DeviceManager extends EventEmitter {
           ownerId CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NULL,
           name VARCHAR(64) NOT NULL,
           location VARCHAR(128) NOT NULL,
+          pairingCode CHAR(4) CHARACTER SET ascii COLLATE ascii_bin NULL,
+          pairingFailures INT UNSIGNED NOT NULL DEFAULT 0,
+          pairingLockedUntil DATETIME(3) NULL,
           INDEX devices_owner_idx (ownerId),
           CONSTRAINT devices_owner_fk FOREIGN KEY (ownerId) REFERENCES users(id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`),
@@ -253,6 +259,37 @@ export class DeviceManager extends EventEmitter {
                     );
                 }
             })
+            .then(async () => {
+                const columns: { columnName: string }[] = await database.query(
+                    `SELECT COLUMN_NAME AS columnName FROM information_schema.COLUMNS
+                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'devices'
+                       AND COLUMN_NAME IN ('pairingCode', 'pairingFailures', 'pairingLockedUntil')`,
+                );
+                const present = new Set(columns.map((column) => column.columnName));
+                const additions = [
+                    ["pairingCode", "CHAR(4) CHARACTER SET ascii COLLATE ascii_bin NULL"],
+                    ["pairingFailures", "INT UNSIGNED NOT NULL DEFAULT 0"],
+                    ["pairingLockedUntil", "DATETIME(3) NULL"],
+                ] as const;
+                for (const [name, definition] of additions) {
+                    if (present.has(name)) continue;
+                    try {
+                        await database.query(`ALTER TABLE devices ADD COLUMN ${name} ${definition}`);
+                    } catch (error) {
+                        if (typeof error !== "object" || error === null ||
+                            !("code" in error) || error.code !== "ER_DUP_FIELDNAME") throw error;
+                    }
+                }
+                const records: { deviceId: string }[] = await database.query(
+                    "SELECT deviceId FROM devices WHERE pairingCode IS NULL",
+                );
+                for (const record of records) {
+                    await database.query(
+                        "UPDATE devices SET pairingCode = ? WHERE deviceId = ? AND pairingCode IS NULL",
+                        [newPairingCode(), record.deviceId],
+                    );
+                }
+            })
             .then(() => {
                 this.database = database;
             });
@@ -272,7 +309,7 @@ export class DeviceManager extends EventEmitter {
         return Promise.resolve()
             .then(() =>
                 this.getDatabase().query(
-                    "SELECT deviceId, ownerId, name, location FROM devices WHERE deviceId = ?",
+                    "SELECT deviceId, ownerId, name, location, pairingCode FROM devices WHERE deviceId = ?",
                     [deviceId],
                 ),
             )
@@ -286,7 +323,7 @@ export class DeviceManager extends EventEmitter {
         return Promise.resolve()
             .then(() =>
                 this.getDatabase().query(
-                    "SELECT deviceId, ownerId, name, location FROM devices WHERE ownerId = ? AND deviceId = ?",
+                    "SELECT deviceId, ownerId, name, location, pairingCode FROM devices WHERE ownerId = ? AND deviceId = ?",
                     [ownerId, deviceId],
                 ),
             )
@@ -297,8 +334,8 @@ export class DeviceManager extends EventEmitter {
         return Promise.resolve().then(() =>
             this.getDatabase().query(
                 includeUnbound
-                    ? "SELECT deviceId, ownerId, name, location FROM devices WHERE ownerId = ? OR ownerId IS NULL"
-                    : "SELECT deviceId, ownerId, name, location FROM devices WHERE ownerId = ?",
+                    ? "SELECT deviceId, ownerId, name, location, pairingCode FROM devices WHERE ownerId = ? OR ownerId IS NULL"
+                    : "SELECT deviceId, ownerId, name, location, pairingCode FROM devices WHERE ownerId = ?",
                 [ownerId],
             ),
         );
@@ -308,8 +345,8 @@ export class DeviceManager extends EventEmitter {
         return Promise.resolve()
             .then(() =>
                 this.getDatabase().query(
-                    "INSERT INTO devices (deviceId, ownerId, name, location) VALUES (?, NULL, '', '') ON DUPLICATE KEY UPDATE deviceId = VALUES(deviceId)",
-                    [deviceId],
+                    "INSERT INTO devices (deviceId, ownerId, name, location, pairingCode) VALUES (?, NULL, '', '', ?) ON DUPLICATE KEY UPDATE deviceId = VALUES(deviceId)",
+                    [deviceId, newPairingCode()],
                 ),
             )
             .then(() => undefined);
@@ -320,8 +357,8 @@ export class DeviceManager extends EventEmitter {
             const id = randomInt(100_000_000).toString().padStart(8, "0");
             try {
                 await this.getDatabase().query(
-                    "INSERT INTO devices (deviceId, ownerId, name, location) VALUES (?, NULL, '', '')",
-                    [id],
+                    "INSERT INTO devices (deviceId, ownerId, name, location, pairingCode) VALUES (?, NULL, '', '', ?)",
+                    [id, newPairingCode()],
                 );
                 this.emit("recordAdded");
                 return id;
@@ -335,15 +372,44 @@ export class DeviceManager extends EventEmitter {
         throw new Error("Unable to allocate a unique device ID after 100 attempts");
     }
 
-    addRecord(record: DeviceRecord & { ownerId: string }): Promise<boolean> {
-        return this.ensureRecord(record.deviceId)
-            .then(() =>
-                this.getDatabase().query(
-                    "UPDATE devices SET name = ?, location = ?, ownerId = ? WHERE deviceId = ? AND ownerId IS NULL",
-                    [record.name, record.location, record.ownerId, record.deviceId],
-                ),
-            )
-            .then((result) => !!result.affectedRows);
+    async addRecord(
+        record: Pick<DeviceRecord, "deviceId" | "name" | "location"> & { ownerId: string },
+        code: string,
+    ): Promise<"added" | "invalid" | "exists" | "locked"> {
+        const connection = await this.getDatabase().getConnection();
+        try {
+            await connection.beginTransaction();
+            const records: { ownerId: string | null; pairingCode: string; pairingFailures: number; locked: number; expired: number }[] =
+                await connection.query(`SELECT ownerId, pairingCode, pairingFailures,
+                    pairingLockedUntil > CURRENT_TIMESTAMP(3) AS locked,
+                    pairingLockedUntil IS NOT NULL AND pairingLockedUntil <= CURRENT_TIMESTAMP(3) AS expired
+                    FROM devices WHERE deviceId = ? FOR UPDATE`, [record.deviceId]);
+            const existing = records[0];
+            let result: "added" | "invalid" | "exists" | "locked";
+            if (!existing) result = "invalid";
+            else if (existing.ownerId !== null) result = "exists";
+            else if (existing.locked) result = "locked";
+            else if (!existing.pairingCode || !/^[0-9]{4}$/.test(existing.pairingCode) || !/^[0-9]{4}$/.test(code) ||
+                !timingSafeEqual(Buffer.from(existing.pairingCode), Buffer.from(code))) {
+                const failures = existing.expired ? 1 : Number(existing.pairingFailures) + 1;
+                await connection.query(`UPDATE devices SET pairingFailures = ?,
+                    pairingLockedUntil = CASE WHEN ? >= 5 THEN DATE_ADD(CURRENT_TIMESTAMP(3), INTERVAL 15 MINUTE) ELSE NULL END
+                    WHERE deviceId = ?`, [failures, failures, record.deviceId]);
+                result = "invalid";
+            } else {
+                await connection.query(`UPDATE devices SET name = ?, location = ?, ownerId = ?,
+                    pairingFailures = 0, pairingLockedUntil = NULL WHERE deviceId = ?`,
+                    [record.name, record.location, record.ownerId, record.deviceId]);
+                result = "added";
+            }
+            await connection.commit();
+            return result;
+        } catch (error) {
+            await connection.rollback();
+            throw error;
+        } finally {
+            connection.release();
+        }
     }
 
     updateRecord(

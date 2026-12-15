@@ -1,6 +1,5 @@
 import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
-import { timingSafeEqual } from "crypto";
 import mariadb, { type Pool } from "mariadb";
 import { Device, DeviceManager, type DeviceRecord } from "./device.ts";
 import {
@@ -32,10 +31,8 @@ export class MobileService implements MobileRequestHandler {
     private readonly subscriptions = new Map<MobileClient, string>();
     private readonly manager = DeviceManager.instance;
     private readonly heartbeat: ReturnType<typeof setInterval>;
-    private readonly claimCode: string;
 
-    constructor(db: Pool, claimCode: string) {
-        this.claimCode = claimCode;
+    constructor(db: Pool) {
         this.db = db;
         this.users = new UserManager(db);
         this.manager.on("status", this.onStatus);
@@ -122,6 +119,7 @@ export class MobileService implements MobileRequestHandler {
             deviceId: record.deviceId,
             name: record.name,
             location: record.location,
+            ...(session.isAdmin ? { pairingCode: record.pairingCode } : {}),
             canManage: record.ownerId === session.userId,
             online: !!device,
             status: device?.status || null,
@@ -241,25 +239,22 @@ export class MobileService implements MobileRequestHandler {
             typeof deviceId !== "string" ||
             !/^[0-9]{8}$/.test(deviceId) ||
             !this.validDetails(name, location) ||
-            typeof code !== "string"
+            typeof code !== "string" ||
+            !/^[0-9]{4}$/.test(code)
         ) {
             return Promise.resolve(failure("Invalid device information"));
         }
-        const expected = Buffer.from(this.claimCode);
-        const received = Buffer.from(code);
-        if (
-            received.length !== expected.length ||
-            !timingSafeEqual(received, expected)
-        )
-            return Promise.resolve(failure("Invalid binding code"));
         const record = {
             deviceId,
             ownerId: session.userId,
             name: name.trim(),
             location: location.trim(),
+            pairingCode: code,
         };
-        return this.manager.addRecord(record).then((added) => {
-            if (!added) return failure("Device already bound");
+        return this.manager.addRecord(record, code).then((result) => {
+            if (result === "invalid") return failure("Invalid binding code");
+            if (result === "locked") return failure("Too many binding attempts", "RATE_LIMITED");
+            if (result === "exists") return failure("Device already bound");
             this.notifyAdminListChanged();
             return success(this.snapshot(record, session));
         });
@@ -338,10 +333,7 @@ export class MobileService implements MobileRequestHandler {
 
 export function startMobileServer() {
     return Promise.resolve().then(() => {
-        const claimCode = process.env.DEVICE_CLAIM_CODE;
         const { cert, key } = resolveTlsPaths();
-        if (!claimCode || claimCode.length < 12)
-            throw new Error("DEVICE_CLAIM_CODE must be at least 12 characters");
         if (!process.env.TLS_CERT || !process.env.TLS_KEY)
             console.warn("Using shared development TLS credentials; do not use them in production.");
         const port = Number(process.env.MARIADB_PORT || 3306);
@@ -358,7 +350,7 @@ export function startMobileServer() {
         });
         return Promise.resolve()
             .then(() => {
-                const service = new MobileService(client, claimCode);
+                const service = new MobileService(client);
                 return service
                     .init()
                     .then(() => {

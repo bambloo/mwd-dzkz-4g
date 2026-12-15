@@ -44,7 +44,9 @@
     <string name="device_id_hint">设备 ID（8 位数字）</string>
     <string name="device_name_hint">设备名称</string>
     <string name="location_hint">位置（可选）</string>
-    <string name="device_code_hint">设备绑定码</string>
+    <string name="device_code_hint">4 位数字匹配码</string>
+    <string name="pairing_code">匹配码：%1$s</string>
+    <string name="binding_rate_limited">匹配码错误次数过多，请在 15 分钟后重试。</string>
     <string name="minutes_hint">分钟（1–999）</string>
     <string name="timed_start">定时启动</string>
     <string name="online">在线</string>
@@ -81,7 +83,7 @@
     <string name="invalid_credentials">用户名或密码无效</string>
     <string name="username_exists">用户名已存在</string>
     <string name="login_required">请先登录</string>
-    <string name="invalid_binding_code">设备绑定码无效</string>
+    <string name="invalid_binding_code">匹配码无效（请输入 4 位数字）</string>
     <string name="device_bound">设备已绑定</string>
     <string name="invalid_device_id">设备 ID 无效</string>
     <string name="device_not_found">未找到设备</string>

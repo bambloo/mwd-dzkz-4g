@@ -44,7 +44,9 @@
     <string name="device_id_hint">ID thiết bị (8 chữ số)</string>
     <string name="device_name_hint">Tên thiết bị</string>
     <string name="location_hint">Vị trí (không bắt buộc)</string>
-    <string name="device_code_hint">Mã liên kết thiết bị</string>
+    <string name="device_code_hint">Mã ghép nối 4 chữ số</string>
+    <string name="pairing_code">Mã ghép nối: %1$s</string>
+    <string name="binding_rate_limited">Nhập sai mã quá nhiều lần. Hãy thử lại sau 15 phút.</string>
     <string name="minutes_hint">Phút (1–999)</string>
     <string name="timed_start">Khởi động hẹn giờ</string>
     <string name="online">Trực tuyến</string>
@@ -81,7 +83,7 @@
     <string name="invalid_credentials">Tên người dùng hoặc mật khẩu không hợp lệ</string>
     <string name="username_exists">Tên người dùng đã tồn tại</string>
     <string name="login_required">Vui lòng đăng nhập</string>
-    <string name="invalid_binding_code">Mã liên kết không hợp lệ</string>
+    <string name="invalid_binding_code">Mã ghép nối không hợp lệ (cần 4 chữ số)</string>
     <string name="device_bound">Thiết bị đã được liên kết</string>
     <string name="invalid_device_id">ID thiết bị không hợp lệ</string>
     <string name="device_not_found">Không tìm thấy thiết bị</string>

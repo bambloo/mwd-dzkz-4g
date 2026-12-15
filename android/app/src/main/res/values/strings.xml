@@ -44,7 +44,9 @@
     <string name="device_id_hint">Device ID (8 digits)</string>
     <string name="device_name_hint">Device name</string>
     <string name="location_hint">Location (optional)</string>
-    <string name="device_code_hint">Device binding code</string>
+    <string name="device_code_hint">4-digit pairing code</string>
+    <string name="pairing_code">Pairing code: %1$s</string>
+    <string name="binding_rate_limited">Too many incorrect pairing codes. Try again in 15 minutes.</string>
     <string name="minutes_hint">Minutes (1–999)</string>
     <string name="timed_start">Timed start</string>
     <string name="online">Online</string>
@@ -82,7 +84,7 @@
     <string name="invalid_credentials">Invalid username or password</string>
     <string name="username_exists">Username already exists</string>
     <string name="login_required">Sign in required</string>
-    <string name="invalid_binding_code">Invalid binding code</string>
+    <string name="invalid_binding_code">Invalid pairing code (4 digits required)</string>
     <string name="device_bound">Device already bound</string>
     <string name="invalid_device_id">Invalid device ID</string>
     <string name="device_not_found">Device not found</string>
