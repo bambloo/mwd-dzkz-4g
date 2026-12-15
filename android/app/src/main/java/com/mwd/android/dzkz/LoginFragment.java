@@ -91,7 +91,9 @@ public class LoginFragment extends Fragment {
                 if (register) candidate.request("register", body);
                 return candidate.request("login", body);
             }, result -> {
-                candidate.token = new JSONObject(result).getString("token");
+                JSONObject login = new JSONObject(result);
+                candidate.token = login.getString("token");
+                candidate.isAdmin = login.optBoolean("isAdmin", false);
                 if (!isAdded() || getActivity() != activity) {
                     candidate.stopListening();
                     return;

@@ -38,6 +38,7 @@ public class HomeFragment extends Fragment {
     private Api.Listener deviceListener;
     private boolean foreground;
     private boolean connected;
+    private long refreshVersion;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -63,6 +64,7 @@ public class HomeFragment extends Fragment {
         binding = ActivityDevicesBinding.inflate(inflater, container, false);
         MainActivity activity = (MainActivity) getActivity();
         api = activity.getApi();
+        binding.addDevice.setVisibility(api != null && api.isAdmin ? View.GONE : View.VISIBLE);
         binding.mainMenu.setOnClickListener(view -> {
             PopupMenu menu = new PopupMenu(activity, view);
             menu.getMenu().add(R.string.user_info).setOnMenuItemClickListener(item -> {
@@ -121,8 +123,9 @@ public class HomeFragment extends Fragment {
         MainActivity activity = (MainActivity) getActivity();
         Api current = api;
         if (activity == null || current == null) return;
+        long version = ++refreshVersion;
         activity.execute(() -> current.request("deviceList", null), result -> {
-            if (!active(activity, current)) return;
+            if (!active(activity, current) || version != refreshVersion) return;
             JSONArray list = new JSONArray(result);
             devices.clear();
             for (int index = 0; index < list.length(); index++) {
@@ -146,7 +149,14 @@ public class HomeFragment extends Fragment {
                     if (devices.containsKey(id)) {
                         devices.put(id, device);
                         if (foreground) updateVisibleDevice(id, device);
+                    } else if (current.isAdmin && foreground) {
+                        refresh();
                     }
+                });
+            }
+            @Override public void onDeviceListChanged() {
+                activity.runOnUiThread(() -> {
+                    if (active(activity, current) && deviceListener == this && foreground) refresh();
                 });
             }
             @Override public void onConnection(boolean value) {
@@ -219,7 +229,8 @@ public class HomeFragment extends Fragment {
             item.getRoot().setTag(R.id.device_name, id);
             boolean online = device.optBoolean("online");
             JSONObject status = device.optJSONObject("status");
-            item.deviceName.setText(device.optString("name"));
+            String name = device.optString("name");
+            item.deviceName.setText(name.isEmpty() ? getString(R.string.unbound_device) : name);
             item.deviceOnline.setText(online ? R.string.online : R.string.offline);
             item.deviceOnline.setTextColor(getResources().getColor(online ? R.color.accent : R.color.warning, null));
             Object errorValue = status == null ? null : status.opt("error");
@@ -268,6 +279,9 @@ public class HomeFragment extends Fragment {
             item.start.setAlpha(online ? 1f : 0.4f);
             item.timed.setAlpha(online ? 1f : 0.4f);
             item.stop.setAlpha(online ? 1f : 0.4f);
+            int manageVisibility = device.optBoolean("canManage", true) ? View.VISIBLE : View.GONE;
+            item.edit.setVisibility(manageVisibility);
+            item.remove.setVisibility(manageVisibility);
             item.edit.setOnClickListener(view -> editDevice(device));
             item.remove.setOnClickListener(view -> new AlertDialog.Builder(getActivity()).setTitle(R.string.remove_confirm)
                 .setMessage(device.optString("name")).setNegativeButton(R.string.cancel, null)

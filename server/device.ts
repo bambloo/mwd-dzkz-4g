@@ -293,10 +293,12 @@ export class DeviceManager extends EventEmitter {
             .then((records: DeviceRecord[]) => records[0]);
     }
 
-    listRecords(ownerId: string): Promise<DeviceRecord[]> {
+    listRecords(ownerId: string, includeUnbound = false): Promise<DeviceRecord[]> {
         return Promise.resolve().then(() =>
             this.getDatabase().query(
-                "SELECT deviceId, ownerId, name, location FROM devices WHERE ownerId = ?",
+                includeUnbound
+                    ? "SELECT deviceId, ownerId, name, location FROM devices WHERE ownerId = ? OR ownerId IS NULL"
+                    : "SELECT deviceId, ownerId, name, location FROM devices WHERE ownerId = ?",
                 [ownerId],
             ),
         );
@@ -321,6 +323,7 @@ export class DeviceManager extends EventEmitter {
                     "INSERT INTO devices (deviceId, ownerId, name, location) VALUES (?, NULL, '', '')",
                     [id],
                 );
+                this.emit("recordAdded");
                 return id;
             } catch (error) {
                 if (

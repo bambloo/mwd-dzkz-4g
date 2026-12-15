@@ -26,6 +26,7 @@ final class Api {
 
     interface Listener {
         void onDevice(JSONObject device);
+        void onDeviceListChanged();
         void onConnection(boolean connected);
         void onSessionExpired();
     }
@@ -45,6 +46,7 @@ final class Api {
     private final Object lock = new Object();
     private final Map<Integer, Pending> pending = new HashMap<>();
     volatile String token;
+    boolean isAdmin;
     private Socket socket;
     private BufferedWriter writer;
     private int nextId;
@@ -96,6 +98,8 @@ final class Api {
                     Listener current = listener;
                     if (current != null && "device".equals(message.optString("event"))) {
                         current.onDevice(message.getJSONObject("device"));
+                    } else if (current != null && "deviceListChanged".equals(message.optString("event"))) {
+                        current.onDeviceListChanged();
                     } else if (current != null && "sessionExpired".equals(message.optString("event"))) {
                         current.onSessionExpired();
                     }

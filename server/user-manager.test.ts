@@ -38,9 +38,15 @@ test("user registration, authentication and session management", () => {
   };
   const manager = new UserManager(db as unknown as Pool);
   return manager.init().then(() => assert.equal(created, true))
+    .then(() => manager.register("Admin", "password123")).then(result => assert.equal(result, "registered"))
+    .then(() => manager.login("Admin", "password123")).then(token => {
+      assert.ok(token);
+      assert.equal(manager.getSession(token)?.isAdmin, false);
+    })
     .then(() => manager.login("admin", "admin1234")).then(token => {
       assert.ok(token);
       const session = manager.getSession(token)!;
+      assert.equal(session.isAdmin, true);
       return manager.getUsername(session.userId)
         .then(username => assert.equal(username, "admin"))
         .then(() => manager.changePassword(token, session, "incorrect", "newpassword"))

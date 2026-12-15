@@ -5,7 +5,7 @@ import type { Pool } from "mariadb";
 const scrypt = promisify(scryptCallback);
 const sessionLifetime = 24 * 60 * 60 * 1000;
 
-export type Session = { userId: string; expires: number };
+export type Session = { userId: string; expires: number; isAdmin: boolean };
 
 export class UserManager {
     private readonly sessions = new Map<string, Session>();
@@ -101,6 +101,7 @@ export class UserManager {
                         this.sessions.set(token, {
                             userId: user.id,
                             expires: Date.now() + sessionLifetime,
+                            isAdmin: username === "admin",
                         });
                         return token;
                     });

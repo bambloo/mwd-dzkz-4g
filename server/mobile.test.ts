@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 import type { Pool } from "mariadb";
-import { DeviceManager } from "./device.ts";
+import { DeviceManager, type DeviceRecord } from "./device.ts";
 import { MobileServer } from "./mobile-tcp.ts";
 import type {
     MobileClient,
@@ -70,6 +70,153 @@ test("user information and password commands require authentication", async () =
         assert.equal((await call("login", { username: "alice", password: "newpassword" })).ok, true);
     } finally {
         service.close();
+    }
+});
+
+test("admin can control unbound devices but cannot bind or access others' devices", async () => {
+    const users = new Map<string, { id: string; username: string; salt: string; hash: string }>();
+    const records = new Map<string, DeviceRecord>();
+    const db = {
+        async query(sql: string, values: string[] = []) {
+            if (sql.startsWith("CREATE TABLE")) return;
+            if (sql.includes("information_schema.COLUMNS"))
+                return sql.includes("ownerId") ? [{ isNullable: "YES" }] : [{ maxLength: 8 }];
+            if (sql.startsWith("INSERT INTO users")) {
+                const [id, username, salt, hash] = values;
+                if (users.has(username)) throw Object.assign(new Error("duplicate"), { code: "ER_DUP_ENTRY" });
+                users.set(username, { id, username, salt, hash });
+                return;
+            }
+            if (sql.startsWith("SELECT id, salt, hash FROM users")) {
+                const user = users.get(values[0]);
+                return user ? [user] : [];
+            }
+            if (sql.startsWith("INSERT INTO devices")) {
+                const deviceId = values[0];
+                if (!records.has(deviceId)) records.set(deviceId, { deviceId, ownerId: null, name: "", location: "" });
+                return;
+            }
+            if (sql.startsWith("SELECT deviceId")) {
+                if (sql.includes("WHERE deviceId")) {
+                    const record = records.get(values[0]);
+                    return record ? [record] : [];
+                }
+                return [...records.values()].filter(record =>
+                    (record.ownerId === values[0] || (sql.includes("OR ownerId IS NULL") && record.ownerId === null)) &&
+                    (values.length === 1 || record.deviceId === values[1]));
+            }
+            if (sql.startsWith("UPDATE devices SET name")) {
+                const [name, location, ownerId, deviceId] = values;
+                const record = records.get(deviceId);
+                const allowed = sql.includes("AND ownerId IS NULL") ? record?.ownerId === null : record?.ownerId === ownerId;
+                if (!record || !allowed) return { affectedRows: 0 };
+                records.set(deviceId, { deviceId, ownerId, name, location });
+                return { affectedRows: 1 };
+            }
+            if (sql.startsWith("UPDATE devices SET ownerId = NULL")) {
+                const [ownerId, deviceId] = values;
+                const record = records.get(deviceId);
+                if (!record || record.ownerId !== ownerId) return { affectedRows: 0 };
+                records.set(deviceId, { deviceId, ownerId: null, name: "", location: "" });
+                return { affectedRows: 1 };
+            }
+            throw new Error(`Unexpected query: ${sql}`);
+        },
+    } as unknown as Pool;
+    class Subscriber extends EventEmitter {
+        messages: any[] = [];
+        send(message: any) { this.messages.push(message); this.emit("message", message); }
+    }
+    class FakeSocket extends EventEmitter {
+        writable = true;
+        destroyed = false;
+        messages: string[] = [];
+        write(message: string) { this.messages.push(message); return true; }
+        destroy() { this.destroyed = true; this.emit("close"); }
+    }
+    const service = new MobileService(db, "test-binding-code");
+    const adminClient = new Subscriber();
+    const userClient = new Subscriber();
+    const socket = new FakeSocket();
+    const call = (client: Subscriber, command: string, data?: object, token?: string) =>
+        service.handle(client as unknown as MobileClient, { id: 1, command, data, token });
+    const login = async (client: Subscriber, username: string, password: string) => {
+        const result = await call(client, "login", { username, password });
+        assert.ok(result.ok);
+        return result.data as { token: string; isAdmin: boolean };
+    };
+    try {
+        await service.init();
+        await call(userClient, "register", { username: "alice", password: "password123" });
+        const admin = await login(adminClient, "admin", "admin1234");
+        const alice = await login(userClient, "alice", "password123");
+        assert.equal(admin.isAdmin, true);
+        assert.equal(alice.isAdmin, false);
+        await call(adminClient, "subscribe", undefined, admin.token);
+        await call(userClient, "subscribe", undefined, alice.token);
+        DeviceManager.instance.onConnection(socket as unknown as Socket);
+        const online = once(adminClient, "message");
+        socket.emit("data", Buffer.from("i,12345678#"));
+        assert.equal((await online)[0].event, "device");
+        const adminList = await call(adminClient, "deviceList", undefined, admin.token);
+        assert.ok(adminList.ok);
+        assert.deepEqual(adminList.data, [{
+            deviceId: "12345678", name: "", location: "", canManage: false, online: true, status: null,
+        }]);
+        const userList = await call(userClient, "deviceList", undefined, alice.token);
+        assert.ok(userList.ok);
+        assert.deepEqual(userList.data, []);
+        const control = { deviceId: "12345678", action: "start" };
+        assert.equal((await call(adminClient, "deviceControl", control, admin.token)).ok, true);
+        assert.equal((await call(adminClient, "deviceControl", { ...control, minutes: 5 }, admin.token)).ok, true);
+        assert.equal((await call(adminClient, "deviceControl", { ...control, action: "stop" }, admin.token)).ok, true);
+        assert.deepEqual(socket.messages.slice(-3), ["d,1,0#", "d,1,5#", "d,0#"]);
+        assert.equal((await call(userClient, "deviceControl", control, alice.token)).ok, false);
+        const binding = { deviceId: "12345678", name: "Pump", location: "", code: "test-binding-code" };
+        assert.deepEqual(await call(adminClient, "deviceAdd", binding, admin.token),
+            { ok: false, error: "FORBIDDEN", message: "Administrator cannot bind devices" });
+        assert.equal((await call(adminClient, "deviceUpdate", binding, admin.token)).ok, false);
+        assert.equal((await call(adminClient, "deviceRemove", binding, admin.token)).ok, false);
+        assert.equal((await call(userClient, "deviceAdd", binding, alice.token)).ok, true);
+        assert.equal(adminClient.messages.at(-1).event, "deviceListChanged");
+        const claimedList = await call(adminClient, "deviceList", undefined, admin.token);
+        assert.ok(claimedList.ok);
+        assert.deepEqual(claimedList.data, []);
+        assert.equal((await call(adminClient, "deviceControl", control, admin.token)).ok, false);
+        assert.equal((await call(userClient, "deviceControl", control, alice.token)).ok, true);
+        const adminMessages = adminClient.messages.length;
+        const status = once(userClient, "message");
+        socket.emit("data", Buffer.from("s,1,190361,65472,6,123#"));
+        assert.equal((await status)[0].event, "device");
+        assert.equal(adminClient.messages.length, adminMessages);
+        assert.equal((await call(userClient, "deviceRemove", binding, alice.token)).ok, true);
+        assert.equal(adminClient.messages.at(-1).event, "deviceListChanged");
+        assert.equal((await call(adminClient, "deviceControl", control, admin.token)).ok, true);
+        const adminStatus = once(adminClient, "message");
+        socket.emit("data", Buffer.from("s,0,190361,65472,0,0#"));
+        assert.equal((await adminStatus)[0].event, "device");
+        records.set("87654321", {
+            deviceId: "87654321", ownerId: users.get("admin")!.id, name: "Legacy", location: "",
+        });
+        const legacyList = await call(adminClient, "deviceList", undefined, admin.token);
+        assert.ok(legacyList.ok);
+        assert.equal((legacyList.data as { deviceId: string; canManage: boolean }[])
+            .find(record => record.deviceId === "87654321")?.canManage, true);
+        assert.equal((await call(adminClient, "deviceUpdate", {
+            deviceId: "87654321", name: "Renamed", location: "",
+        }, admin.token)).ok, true);
+        assert.deepEqual(await call(adminClient, "deviceControl", { deviceId: "87654321", action: "start" }, admin.token),
+            { ok: false, error: "REQUEST_FAILED", message: "Device is offline" });
+        assert.equal((await call(userClient, "deviceControl", { deviceId: "87654321", action: "start" }, alice.token)).ok, false);
+        assert.equal((await call(adminClient, "deviceRemove", { deviceId: "87654321" }, admin.token)).ok, true);
+        const allocatedId = await DeviceManager.instance.allocateDeviceId();
+        assert.equal(adminClient.messages.at(-1).event, "deviceListChanged");
+        const allocatedList = await call(adminClient, "deviceList", undefined, admin.token);
+        assert.ok(allocatedList.ok);
+        assert.ok((allocatedList.data as { deviceId: string }[]).some(record => record.deviceId === allocatedId));
+    } finally {
+        service.close();
+        socket.destroy();
     }
 });
 

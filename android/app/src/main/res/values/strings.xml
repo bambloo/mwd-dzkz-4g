@@ -28,6 +28,8 @@
     <string name="connected">Connected</string>
     <string name="reconnecting">Disconnected, reconnecting</string>
     <string name="add_device">Add device</string>
+    <string name="unbound_device">Unbound device</string>
+    <string name="admin_cannot_bind">Administrators cannot bind devices</string>
     <string name="edit_device">Edit device</string>
     <string name="refresh">Refresh</string>
     <string name="no_devices">No devices</string>

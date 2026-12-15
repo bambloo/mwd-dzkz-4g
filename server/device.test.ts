@@ -76,7 +76,8 @@ test("unbound devices are persisted, claimed atomically and retained on removal"
             if (sql.startsWith("SELECT")) {
                 const ownerScoped = sql.includes("ownerId = ?");
                 return [...records.values()].filter(record => ownerScoped
-                    ? record.ownerId === values[0] && (values.length === 1 || record.deviceId === values[1])
+                    ? (record.ownerId === values[0] || (sql.includes("OR ownerId IS NULL") && record.ownerId === null)) &&
+                        (values.length === 1 || record.deviceId === values[1])
                     : record.deviceId === values[0]);
             }
             if (sql.includes("AND ownerId IS NULL")) {
@@ -135,6 +136,7 @@ test("unbound devices are persisted, claimed atomically and retained on removal"
             deviceId: id, ownerId: null, name: "", location: "",
         });
         assert.deepEqual(await manager.listRecords("owner"), []);
+        assert.deepEqual(await manager.listRecords("owner", true), [{ deviceId: id, ownerId: null, name: "", location: "" }]);
 
         const record = { deviceId: id, ownerId: "owner", name: "Pump", location: "A" };
         const other = { ...record, ownerId: "other", name: "Other" };
@@ -142,6 +144,7 @@ test("unbound devices are persisted, claimed atomically and retained on removal"
         assert.deepEqual(await manager.findRecord(id), record);
         assert.deepEqual(await manager.listRecords("owner"), [record]);
         assert.deepEqual(await manager.listRecords("other"), []);
+        assert.deepEqual(await manager.listRecords("other", true), []);
         assert.equal(await manager.findOwnedRecord("other", id), undefined);
         assert.equal(await manager.updateRecord("other", id, "Other", "B"), false);
         assert.equal(await manager.removeRecord("other", id), false);

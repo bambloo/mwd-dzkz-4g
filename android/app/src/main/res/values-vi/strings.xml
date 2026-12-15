@@ -28,6 +28,8 @@
     <string name="connected">Đã kết nối</string>
     <string name="reconnecting">Mất kết nối, đang kết nối lại</string>
     <string name="add_device">Thêm thiết bị</string>
+    <string name="unbound_device">Thiết bị chưa liên kết</string>
+    <string name="admin_cannot_bind">Quản trị viên không thể liên kết thiết bị</string>
     <string name="edit_device">Sửa thiết bị</string>
     <string name="refresh">Làm mới</string>
     <string name="no_devices">Không có thiết bị</string>

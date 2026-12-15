@@ -28,6 +28,8 @@
     <string name="connected">实时连接正常</string>
     <string name="reconnecting">连接中断，正在重试</string>
     <string name="add_device">添加设备</string>
+    <string name="unbound_device">未绑定设备</string>
+    <string name="admin_cannot_bind">管理员不能绑定设备</string>
     <string name="edit_device">编辑设备</string>
     <string name="refresh">刷新</string>
     <string name="no_devices">暂无设备</string>

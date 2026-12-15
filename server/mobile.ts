@@ -41,6 +41,7 @@ export class MobileService implements MobileRequestHandler {
         this.manager.on("status", this.onStatus);
         this.manager.on("online", this.onConnection);
         this.manager.on("offline", this.onConnection);
+        this.manager.on("recordAdded", this.onRecordAdded);
         this.heartbeat = setInterval(() => {
             for (const [client, token] of this.subscriptions) {
                 const session = this.users.getSession(token);
@@ -66,6 +67,7 @@ export class MobileService implements MobileRequestHandler {
         this.manager.off("status", this.onStatus);
         this.manager.off("online", this.onConnection);
         this.manager.off("offline", this.onConnection);
+        this.manager.off("recordAdded", this.onRecordAdded);
         this.manager.releaseDatabase(this.db);
         this.subscriptions.clear();
     }
@@ -79,6 +81,10 @@ export class MobileService implements MobileRequestHandler {
         void this.notify(device);
     };
 
+    private readonly onRecordAdded = () => {
+        this.notifyAdminListChanged();
+    };
+
     private notify(device: Device): Promise<void> {
         return this.manager
             .findRecord(device.device_info.id)
@@ -86,10 +92,10 @@ export class MobileService implements MobileRequestHandler {
                 if (!record) return;
                 for (const [client, token] of this.subscriptions) {
                     const session = this.users.getSession(token);
-                    if (session && session.userId === record.ownerId) {
+                    if (session && this.canAccess(session, record)) {
                         client.send({
                             event: "device",
-                            device: this.snapshot(record),
+                            device: this.snapshot(record, session),
                         });
                     }
                 }
@@ -99,12 +105,24 @@ export class MobileService implements MobileRequestHandler {
             });
     }
 
-    private snapshot(record: DeviceRecord) {
+    private canAccess(session: Session, record: DeviceRecord): boolean {
+        return record.ownerId === session.userId || (session.isAdmin && record.ownerId === null);
+    }
+
+    private notifyAdminListChanged(): void {
+        for (const [client, token] of this.subscriptions) {
+            if (this.users.getSession(token)?.isAdmin)
+                client.send({ event: "deviceListChanged" });
+        }
+    }
+
+    private snapshot(record: DeviceRecord, session: Session) {
         const device = this.manager.getDevice(record.deviceId);
         return {
             deviceId: record.deviceId,
             name: record.name,
             location: record.location,
+            canManage: record.ownerId === session.userId,
             online: !!device,
             status: device?.status || null,
         };
@@ -185,7 +203,7 @@ export class MobileService implements MobileRequestHandler {
         return this.users
             .login(body.username, body.password)
             .then((token) =>
-                token ? success({ token }) : failure("Invalid credentials"),
+                token ? success({ token, isAdmin: this.users.getSession(token)!.isAdmin }) : failure("Invalid credentials"),
             );
     }
 
@@ -209,13 +227,15 @@ export class MobileService implements MobileRequestHandler {
 
     private deviceList(session: Session): Promise<MobileResult> {
         return this.manager
-            .listRecords(session.userId)
+            .listRecords(session.userId, session.isAdmin)
             .then((records) =>
-                success(records.map((record) => this.snapshot(record))),
+                success(records.map((record) => this.snapshot(record, session))),
             );
     }
 
     private deviceAdd(session: Session, body: any): Promise<MobileResult> {
+        if (session.isAdmin)
+            return Promise.resolve(failure("Administrator cannot bind devices", "FORBIDDEN"));
         const { deviceId, name, location, code } = body;
         if (
             typeof deviceId !== "string" ||
@@ -238,11 +258,11 @@ export class MobileService implements MobileRequestHandler {
             name: name.trim(),
             location: location.trim(),
         };
-        return this.manager.addRecord(record).then((added) =>
-            added
-                ? success(this.snapshot(record))
-                : failure("Device already bound"),
-        );
+        return this.manager.addRecord(record).then((added) => {
+            if (!added) return failure("Device already bound");
+            this.notifyAdminListChanged();
+            return success(this.snapshot(record, session));
+        });
     }
 
     private deviceUpdate(session: Session, body: any): Promise<MobileResult> {
@@ -274,9 +294,11 @@ export class MobileService implements MobileRequestHandler {
             return Promise.resolve(failure("Invalid device ID"));
         return this.manager
             .removeRecord(session.userId, body.deviceId)
-            .then((removed) =>
-                removed ? success({ ok: true }) : failure("Device not found"),
-            );
+            .then((removed) => {
+                if (!removed) return failure("Device not found");
+                this.notifyAdminListChanged();
+                return success({ ok: true });
+            });
     }
 
     private deviceControl(session: Session, body: any): Promise<MobileResult> {
@@ -286,9 +308,9 @@ export class MobileService implements MobileRequestHandler {
         )
             return Promise.resolve(failure("Invalid device ID"));
         return this.manager
-            .findOwnedRecord(session.userId, body.deviceId)
+            .findRecord(body.deviceId)
             .then((record) => {
-                if (!record) return failure("Device not found");
+                if (!record || !this.canAccess(session, record)) return failure("Device not found");
                 const { action, minutes } = body;
                 if (action !== "stop" && action !== "start")
                     return failure("Invalid action");
